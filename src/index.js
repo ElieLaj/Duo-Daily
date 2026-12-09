@@ -5,6 +5,7 @@ import './preflight.js';
 import { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from 'discord.js';
 import cron from 'node-cron';
 
+import { askAi } from './ai.js';
 import { assertConfig, config } from './config.js';
 import { championEmoji } from './champemojis.js';
 import { getChampion } from './champions.js';
@@ -495,7 +496,28 @@ async function main() {
       ? `Historique SQLite initialise (${history.imported} variation(s) JSON importee(s))`
       : 'Historique SQLite initialise',
   );
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  // GuildMessages suffit : Discord transmet le contenu des messages qui
+  // mentionnent le bot sans l'intent privilégié MessageContent.
+  const client = new Client({
+    intents: config.ollamaUrl ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] : [GatewayIntentBits.Guilds],
+  });
+
+  if (config.ollamaUrl) {
+    client.on('messageCreate', async (message) => {
+      if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
+      const question = message.content.replace(/<@!?\d+>/g, '').trim();
+      if (!question) return;
+      await message.channel.sendTyping().catch(() => {});
+      try {
+        const answer = await askAi(question, message.member?.displayName ?? message.author.username);
+        // Aucune mention réelle : le modèle ne doit pas pouvoir pinger @everyone.
+        await message.reply({ content: answer.slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
+      } catch (err) {
+        log('Erreur IA :', err.message);
+        await message.reply({ content: "⚠️ L'IA ne répond pas pour le moment.", allowedMentions: { repliedUser: false } }).catch(() => {});
+      }
+    });
+  }
 
   client.once('clientReady', async () => {
     log(`Connecté en tant que ${client.user.tag}`);

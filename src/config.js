@@ -162,6 +162,10 @@ export const config = {
     .map((r) => r.trim())
     .filter(Boolean),
 
+  // IA : vide = le bot ne répond pas aux mentions.
+  ollamaUrl: str('OLLAMA_URL').replace(/\/+$/, ''),
+  ollamaModel: str('OLLAMA_MODEL', 'gemma4:latest'),
+
   storePath: path.join(ROOT, 'data', 'snapshots.json'),
   historyPath: path.join(ROOT, 'data', 'history.sqlite'),
 };

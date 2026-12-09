@@ -235,6 +235,18 @@ démarrage suivant : aucune journée n'est perdue.
 > Relance `install-autostart.ps1` si tu déplaces le dossier du projet : la tâche
 > enregistre des chemins absolus.
 
+## Serveur (Docker)
+
+Le bot tourne sur le serveur depuis un clone de ce dépôt, dans `~/bot-elo`, avec Node 24 dans Docker (réseau de l'hôte, pour joindre Ollama sur `127.0.0.1:11434`). `.env` et `data/` restent sur le serveur, hors git.
+
+Mise à jour :
+
+```sh
+cd ~/bot-elo && git pull && docker restart bot-elo
+```
+
+Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répondre via Ollama (`OLLAMA_URL`, `OLLAMA_MODEL`) ; sa personnalité est dans `persona.md`.
+
 ## Fonctionnement
 
 | Fichier | Rôle |
