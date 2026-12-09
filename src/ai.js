@@ -23,6 +23,10 @@ export async function askAi(question, author) {
       model: config.ollamaModel,
       stream: false,
       think: false,
+      // Garde le modèle en mémoire : sinon Ollama le décharge après 5 min, et
+      // la question suivante paie ~40 s de rechargement et de relecture de la
+      // personnalité (le préfixe identique reste en cache tant qu'il est chargé).
+      keep_alive: -1,
       messages: [
         { role: 'system', content: persona() },
         { role: 'user', content: `${author} : ${question}` },
