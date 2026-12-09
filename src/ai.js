@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { ROOT, config } from './config.js';
+import { QUEUE_LABEL } from './embeds.js';
+import { getLastMatch, getPlayerLinks } from './history.js';
+import { rankLabel } from './rank.js';
 
 const PERSONA_PATH = path.join(ROOT, 'persona.md');
 
@@ -14,8 +17,38 @@ function persona() {
   }
 }
 
-/** Pose une question au modèle Ollama et renvoie sa réponse texte. */
-export async function askAi(question, author) {
+function ago(ms) {
+  const minutes = Math.round((Date.now() - ms) / 60_000);
+  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 48 * 60) return `il y a ${Math.round(minutes / 60)} h`;
+  return `il y a ${Math.round(minutes / 1440)} jours`;
+}
+
+/**
+ * Dernière partie des comptes liés (/link) à ce membre Discord, en une ligne
+ * lisible par le modèle. null si le membre n'est lié à aucun joueur suivi.
+ */
+export async function lastGameLine(discordId) {
+  const links = await getPlayerLinks();
+  const keys = [...links].filter(([, id]) => id === discordId).map(([key]) => key);
+  const m = await getLastMatch(keys);
+  if (!m) return null;
+  const issue = m.remake ? 'remake' : m.win ? 'victoire' : 'défaite';
+  const lp = m.lp_delta_games === 1 && Number.isFinite(m.lp_delta) ? `, ${m.lp_delta > 0 ? '+' : ''}${m.lp_delta} LP` : '';
+  const rang = m.tier_after ? `, maintenant ${rankLabel({ tier: m.tier_after, rank: m.rank_after })} ${m.league_points_after} LP` : '';
+  const note = Number.isFinite(m.mvp_score) ? `, note ${m.mvp_score.toFixed(1)}/10` : '';
+  return (
+    `${m.player_label} : ${m.champion_name}, ${issue} en ${QUEUE_LABEL[m.queue_type] ?? 'classée'}, ` +
+    `${m.kills}/${m.deaths}/${m.assists}, ${m.cs} cs en ${Math.round(m.duration_sec / 60)} min${lp}${rang}${note}, ${ago(m.ended_at)}`
+  );
+}
+
+/**
+ * Pose une question au modèle Ollama et renvoie sa réponse texte.
+ * `context` : lignes de contexte (message répondu, dernière partie…).
+ */
+export async function askAi(question, author, context = []) {
+  const prefix = context.map((line) => `[${line}]\n`).join('');
   const res = await fetch(`${config.ollamaUrl}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -29,10 +62,10 @@ export async function askAi(question, author) {
       keep_alive: -1,
       messages: [
         { role: 'system', content: persona() },
-        { role: 'user', content: `${author} : ${question}` },
+        { role: 'user', content: `${prefix}${author} : ${question}` },
       ],
     }),
-    // Modèle sur CPU : le premier chargement peut prendre une bonne minute.
+    // Le premier chargement du modèle peut prendre une bonne minute.
     signal: AbortSignal.timeout(180_000),
   });
   if (!res.ok) throw new Error(`Ollama a répondu ${res.status}`);
