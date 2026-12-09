@@ -164,7 +164,7 @@ export const config = {
 
   // IA : vide = le bot ne répond pas aux mentions.
   ollamaUrl: str('OLLAMA_URL').replace(/\/+$/, ''),
-  ollamaModel: str('OLLAMA_MODEL', 'gemma4:latest'),
+  ollamaModel: str('OLLAMA_MODEL', 'gemma4:12b'),
 
   storePath: path.join(ROOT, 'data', 'snapshots.json'),
   historyPath: path.join(ROOT, 'data', 'history.sqlite'),

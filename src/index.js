@@ -507,7 +507,10 @@ async function main() {
       if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
       const question = message.content.replace(/<@!?\d+>/g, '').trim();
       if (!question) return;
-      await message.channel.sendTyping().catch(() => {});
+      // Discord efface « écrit… » au bout de 10 s ; la génération est plus longue.
+      const typing = () => message.channel.sendTyping().catch(() => {});
+      typing();
+      const typingTimer = setInterval(typing, 8_000);
       try {
         const answer = await askAi(question, message.member?.displayName ?? message.author.username);
         // Aucune mention réelle : le modèle ne doit pas pouvoir pinger @everyone.
@@ -515,6 +518,8 @@ async function main() {
       } catch (err) {
         log('Erreur IA :', err.message);
         await message.reply({ content: "⚠️ L'IA ne répond pas pour le moment.", allowedMentions: { repliedUser: false } }).catch(() => {});
+      } finally {
+        clearInterval(typingTimer);
       }
     });
   }
