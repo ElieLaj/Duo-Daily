@@ -141,6 +141,8 @@ export function extractMatchResult(match, puuid) {
     win: Boolean(me.win),
     remake: Boolean(me.gameEndedInEarlySurrender),
     endedAt: match.info.gameEndTimestamp ?? match.info.gameStartTimestamp ?? null,
+    role: me.teamPosition || me.individualPosition || null,
+    visionScore: me.visionScore ?? null,
     championName: me.championName ?? null,
     kills: me.kills ?? 0,
     deaths: me.deaths ?? 0,

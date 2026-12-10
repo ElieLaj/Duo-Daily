@@ -112,8 +112,20 @@ export async function promptFor(message, botId) {
     if (theirs) context.push(`Dernière game de ${refName} : ${theirs}`);
   }
 
-  // Un simple ping en réponse à un message suffit à faire réagir le bot.
-  const question = message.content.replace(/<@!?\d+>/g, '').trim() || (refText ? '(te ping sur ce message)' : '');
+  // Autres membres mentionnés (« c'est qui le meilleur entre @A et @B ») :
+  // leurs stats, pour que Daily compare sur du concret au lieu d'inventer.
+  const nameOfId = (id) => message.mentions.members?.get(id)?.displayName ?? message.mentions.users.get(id)?.username ?? 'quelqu’un';
+  for (const id of message.mentions.users.keys()) {
+    if (id === botId || id === message.author.id || id === ref?.author.id) continue;
+    const line = await lastGameLine(id).catch(() => null);
+    context.push(line ? `Dernière game de ${nameOfId(id)} : ${line}` : `${nameOfId(id)} : aucun compte LoL lié, tu n'as pas ses stats.`);
+  }
+
+  // Les mentions deviennent des pseudos : sans eux, « entre @A et @B » perdait
+  // les deux noms. Un simple ping en réponse à un message suffit à faire réagir le bot.
+  const question =
+    message.content.replace(/<@!?(\d+)>/g, (_, id) => (id === botId ? '' : `@${nameOfId(id)}`)).trim() ||
+    (refText ? '(te ping sur ce message)' : '');
   return { author, question, context, target };
 }
 

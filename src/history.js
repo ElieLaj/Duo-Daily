@@ -114,6 +114,10 @@ function migrateSchema(db) {
   // NULL : la note se calcule sur les dix participants, que seule l'API
   // fournit, et rien ne permet de la reconstituer apres coup.
   if (!columns.has('mvp_score')) db.exec('ALTER TABLE matches ADD COLUMN mvp_score REAL');
+  // Poste joué (TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY) : sans lui, Daily
+  // reprochait son farm à un support. NULL pour les parties plus anciennes.
+  if (!columns.has('role')) db.exec('ALTER TABLE matches ADD COLUMN role TEXT');
+  if (!columns.has('vision_score')) db.exec('ALTER TABLE matches ADD COLUMN vision_score INTEGER');
   db.prepare('UPDATE matches SET queue_id = ?, queue_type = ? WHERE queue_id IS NULL').run(
     config.queueId,
     config.queue,
@@ -312,8 +316,8 @@ const UPSERT_MATCH = `
     player_key, player_label, puuid, match_id, queue_id, queue_type, ended_at, observed_at,
     champion_name, kills, deaths, assists, cs, duration_sec, win, remake,
     lp_delta, lp_delta_games, tier_after, rank_after, league_points_after,
-    ladder_after, duo_with, mvp_score, source
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')
+    ladder_after, duo_with, mvp_score, role, vision_score, source
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')
   ON CONFLICT (player_key, match_id) DO UPDATE SET
     player_label = excluded.player_label,
     puuid = COALESCE(excluded.puuid, matches.puuid),
@@ -336,6 +340,8 @@ const UPSERT_MATCH = `
     ladder_after = COALESCE(matches.ladder_after, excluded.ladder_after),
     duo_with = COALESCE(excluded.duo_with, matches.duo_with),
     mvp_score = COALESCE(excluded.mvp_score, matches.mvp_score),
+    role = COALESCE(excluded.role, matches.role),
+    vision_score = COALESCE(excluded.vision_score, matches.vision_score),
     source = 'live'
 `;
 
@@ -384,6 +390,8 @@ export async function archiveFinishedGames(records) {
         hasRankSnapshot && Number.isFinite(record.ladder) ? record.ladder : null,
         (match.duo ?? []).map((d) => d.key).join(','),
         Number.isFinite(match.mvp?.score) ? match.mvp.score : null,
+        match.role ?? null,
+        Number.isFinite(match.visionScore) ? match.visionScore : null,
       );
     }
     db.exec('COMMIT');
