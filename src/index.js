@@ -5,7 +5,7 @@ import './preflight.js';
 import { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from 'discord.js';
 import cron from 'node-cron';
 
-import { askAi } from './ai.js';
+import { askAi, promptFor } from './ai.js';
 import { assertConfig, config } from './config.js';
 import { championEmoji } from './champemojis.js';
 import { getChampion } from './champions.js';
@@ -496,23 +496,26 @@ async function main() {
       ? `Historique SQLite initialise (${history.imported} variation(s) JSON importee(s))`
       : 'Historique SQLite initialise',
   );
-  // GuildMessages suffit : Discord transmet le contenu des messages qui
-  // mentionnent le bot sans l'intent privilégié MessageContent.
+  // MessageContent (intent privilégié, à cocher sur le portail Discord) sert à
+  // lire le message auquel on répond en pingant le bot : sans lui, Discord ne
+  // fournit que le contenu des messages qui mentionnent le bot.
   const client = new Client({
-    intents: config.ollamaUrl ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] : [GatewayIntentBits.Guilds],
+    intents: config.ollamaUrl
+      ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+      : [GatewayIntentBits.Guilds],
   });
 
   if (config.ollamaUrl) {
     client.on('messageCreate', async (message) => {
       if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
-      const question = message.content.replace(/<@!?\d+>/g, '').trim();
+      const { author, question, context } = await promptFor(message, client.user.id);
       if (!question) return;
       // Discord efface « écrit… » au bout de 10 s ; la génération est plus longue.
       const typing = () => message.channel.sendTyping().catch(() => {});
       typing();
       const typingTimer = setInterval(typing, 8_000);
       try {
-        const answer = await askAi(question, message.member?.displayName ?? message.author.username);
+        const answer = await askAi(question, author, context);
         // Aucune mention réelle : le modèle ne doit pas pouvoir pinger @everyone.
         await message.reply({ content: answer.slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
       } catch (err) {

@@ -747,6 +747,14 @@ export async function getPlayerLinks() {
   );
 }
 
+/** Dernière partie archivée parmi ces joueurs, toutes files confondues. */
+export async function getLastMatch(playerKeys) {
+  if (!playerKeys.length) return null;
+  const db = await openDatabase();
+  const marks = playerKeys.map(() => '?').join(',');
+  return db.prepare(`SELECT * FROM matches WHERE player_key IN (${marks}) ORDER BY ended_at DESC LIMIT 1`).get(...playerKeys) ?? null;
+}
+
 export function closeHistory() {
   if (database) database.close();
   database = null;
