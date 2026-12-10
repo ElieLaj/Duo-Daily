@@ -109,8 +109,9 @@ export async function promptFor(message, botId) {
 }
 
 /**
- * Pose une question au modèle Ollama et renvoie sa réponse texte.
+ * Pose une question au modèle Ollama.
  * `context` : lignes de contexte (message répondu, dernière partie…).
+ * Renvoie la réponse avec l'échange complet, gardé pour les votes 👍/👎.
  */
 export async function askAi(question, author, context = []) {
   // Le contexte va dans les consignes système, après la personnalité (dont le
@@ -119,6 +120,7 @@ export async function askAi(question, author, context = []) {
   const system = context.length
     ? `${persona()}\n\n## Contexte (faits exacts)\n\n${context.join('\n\n')}\n\nRéagis au dernier message de ${author} en tenant compte de ce contexte.`
     : persona();
+  const prompt = `${author} : ${question}`;
   const res = await fetch(`${config.ollamaUrl}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -137,7 +139,7 @@ export async function askAi(question, author, context = []) {
       options: { num_gpu: 99 },
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: `${author} : ${question}` },
+        { role: 'user', content: prompt },
       ],
     }),
     // Le premier chargement du modèle peut prendre une bonne minute.
@@ -145,5 +147,5 @@ export async function askAi(question, author, context = []) {
   });
   if (!res.ok) throw new Error(`Ollama a répondu ${res.status} : ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
-  return data.message?.content?.trim() || '…';
+  return { answer: data.message?.content?.trim() || '…', system, prompt, model: config.ollamaModel };
 }
