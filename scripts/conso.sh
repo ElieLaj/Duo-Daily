@@ -4,6 +4,7 @@
 # (sudo pour lire la conso processeur via RAPL ; sans, seule la carte est mesurée)
 # Réglages : N=5 IDLE_S=30 PRICE=0.20 REPLIES_PER_DAY=20 EFF=0.85 AUTHOR=Azene
 set -u
+export LC_ALL=C.UTF-8   # sinon printf attend « 20,7 » en locale française
 cd "$(dirname "$0")/.."
 
 envval() { grep -m1 "^$1=" .env 2>/dev/null | cut -d= -f2- | tr -d "\"'\r"; }
