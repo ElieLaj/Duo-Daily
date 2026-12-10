@@ -5,7 +5,7 @@ import './preflight.js';
 import { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from 'discord.js';
 import cron from 'node-cron';
 
-import { askAi, lastGameLine } from './ai.js';
+import { askAi, promptFor } from './ai.js';
 import { assertConfig, config } from './config.js';
 import { championEmoji } from './champemojis.js';
 import { getChampion } from './champions.js';
@@ -505,41 +505,10 @@ async function main() {
       : [GatewayIntentBits.Guilds],
   });
 
-  // Texte lisible d'un message, annonces en encarts comprises.
-  const messageText = (msg) =>
-    [
-      msg.cleanContent,
-      ...msg.embeds.flatMap((e) => [e.title, e.description, ...e.fields.map((f) => `${f.name} : ${f.value}`)]),
-    ]
-      .filter(Boolean)
-      .join('\n')
-      .replace(/<a?:(\w+):\d+>/g, ':$1:')
-      .slice(0, 1500);
-
   if (config.ollamaUrl) {
     client.on('messageCreate', async (message) => {
       if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
-      const author = message.member?.displayName ?? message.author.username;
-      const context = [];
-
-      const ref = message.reference ? await message.fetchReference().catch(() => null) : null;
-      const refText = ref ? messageText(ref) : '';
-      const refName = ref?.member?.displayName ?? ref?.author.username;
-      if (refText) {
-        context.push(`En réponse au message de ${ref.author.id === client.user.id ? 'toi' : refName} : « ${refText} »`);
-      }
-
-      // Dernières parties des comptes liés par /link : de l'auteur, et de la
-      // personne visée quand on répond à quelqu'un d'autre.
-      const own = await lastGameLine(message.author.id).catch(() => null);
-      if (own) context.push(`Dernière game de ${author} : ${own}`);
-      if (ref && !ref.author.bot && ref.author.id !== message.author.id) {
-        const theirs = await lastGameLine(ref.author.id).catch(() => null);
-        if (theirs) context.push(`Dernière game de ${refName} : ${theirs}`);
-      }
-
-      // Un simple ping en réponse à un message suffit à faire réagir le bot.
-      const question = message.content.replace(/<@!?\d+>/g, '').trim() || (refText ? '(te ping sur ce message)' : '');
+      const { author, question, context } = await promptFor(message, client.user.id);
       if (!question) return;
       // Discord efface « écrit… » au bout de 10 s ; la génération est plus longue.
       const typing = () => message.channel.sendTyping().catch(() => {});

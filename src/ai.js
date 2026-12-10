@@ -43,6 +43,44 @@ export async function lastGameLine(discordId) {
   );
 }
 
+/** Texte lisible d'un message Discord, annonces en encarts comprises. */
+function messageText(msg) {
+  return [
+    msg.cleanContent,
+    ...msg.embeds.flatMap((e) => [e.title, e.description, ...e.fields.map((f) => `${f.name} : ${f.value}`)]),
+  ]
+    .filter(Boolean)
+    .join('\n')
+    .replace(/<a?:(\w+):\d+>/g, ':$1:')
+    .slice(0, 1500);
+}
+
+/**
+ * Prépare la question d'un message qui ping le bot : auteur, texte, et
+ * contexte (message auquel il répond, dernières parties des comptes liés de
+ * l'auteur et de la personne visée). question vide = rien à répondre.
+ */
+export async function promptFor(message, botId) {
+  const author = message.member?.displayName ?? message.author.username;
+  const context = [];
+
+  const ref = message.reference ? await message.fetchReference().catch(() => null) : null;
+  const refText = ref ? messageText(ref) : '';
+  const refName = ref?.member?.displayName ?? ref?.author.username;
+  if (refText) context.push(`En réponse au message de ${ref.author.id === botId ? 'toi' : refName} : « ${refText} »`);
+
+  const own = await lastGameLine(message.author.id).catch(() => null);
+  if (own) context.push(`Dernière game de ${author} : ${own}`);
+  if (ref && !ref.author.bot && ref.author.id !== message.author.id) {
+    const theirs = await lastGameLine(ref.author.id).catch(() => null);
+    if (theirs) context.push(`Dernière game de ${refName} : ${theirs}`);
+  }
+
+  // Un simple ping en réponse à un message suffit à faire réagir le bot.
+  const question = message.content.replace(/<@!?\d+>/g, '').trim() || (refText ? '(te ping sur ce message)' : '');
+  return { author, question, context };
+}
+
 /**
  * Pose une question au modèle Ollama et renvoie sa réponse texte.
  * `context` : lignes de contexte (message répondu, dernière partie…).
