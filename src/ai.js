@@ -44,7 +44,7 @@ export async function lastGameLine(discordId) {
 }
 
 /** Texte lisible d'un message Discord, annonces en encarts comprises. */
-function messageText(msg) {
+export function messageText(msg) {
   return [
     msg.cleanContent,
     // L'en-tête (author) porte le nom du joueur dans les annonces de parties.
@@ -52,23 +52,46 @@ function messageText(msg) {
   ]
     .filter(Boolean)
     .join('\n')
-    .replace(/<a?:(\w+):\d+>/g, ':$1:')
+    // Emojis du serveur (icônes de champions, de rangs) et mise en forme
+    // Markdown : du bruit dans lequel le modèle perdait les vraies stats.
+    .replace(/<a?:\w+:\d+>/g, '')
+    .replace(/^#+ /gm, '')
+    .replace(/[*`]/g, '')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    // Une ligne sans lettre ni chiffre n'était faite que d'emojis.
+    .filter((line) => /[\p{L}\d]/u.test(line))
+    .join('\n')
     .slice(0, 1500);
 }
 
 /**
  * Prépare la question d'un message qui ping le bot : auteur, texte, et
- * contexte (message auquel il répond, dernières parties des comptes liés de
- * l'auteur et de la personne visée). question vide = rien à répondre.
+ * contexte (conversation récente, message auquel il répond, dernières parties
+ * des comptes liés de l'auteur et de la personne visée). question vide = rien
+ * à répondre.
  */
 export async function promptFor(message, botId) {
   const author = message.member?.displayName ?? message.author.username;
   const context = [];
+  const nameOf = (msg) => (msg.author.id === botId ? 'toi' : msg.member?.displayName ?? msg.author.username);
 
   const ref = message.reference ? await message.fetchReference().catch(() => null) : null;
+
+  // Derniers messages du salon (15 min) : un ping se comprend souvent grâce à
+  // ce qui vient d'être dit juste avant.
+  const before = await message.channel.messages.fetch({ before: message.id, limit: 8 }).catch(() => null);
+  const recent = [...(before?.values() ?? [])]
+    .filter((m) => m.id !== ref?.id && message.createdTimestamp - m.createdTimestamp < 15 * 60_000)
+    .reverse()
+    .map((m) => [nameOf(m), messageText(m).slice(0, 400)])
+    .filter(([, text]) => text)
+    .map(([name, text]) => `${name} : ${text}`);
+  if (recent.length) context.push(`Conversation récente dans le salon :\n${recent.join('\n')}`);
+
   const refText = ref ? messageText(ref) : '';
   const refName = ref?.member?.displayName ?? ref?.author.username;
-  if (refText) context.push(`En réponse au message de ${ref.author.id === botId ? 'toi' : refName} : « ${refText} »`);
+  if (refText) context.push(`En réponse au message de ${nameOf(ref)} : « ${refText} »`);
 
   const own = await lastGameLine(message.author.id).catch(() => null);
   if (own) context.push(`Dernière game de ${author} : ${own}`);
@@ -87,7 +110,12 @@ export async function promptFor(message, botId) {
  * `context` : lignes de contexte (message répondu, dernière partie…).
  */
 export async function askAi(question, author, context = []) {
-  const prefix = context.map((line) => `[${line}]\n`).join('');
+  // Le contexte va dans les consignes système, après la personnalité (dont le
+  // préfixe reste en cache) : placé dans le message de l'utilisateur, le
+  // modèle le prenait pour la question et répondait à côté.
+  const system = context.length
+    ? `${persona()}\n\n## Contexte (faits exacts)\n\n${context.join('\n\n')}\n\nRéagis au dernier message de ${author} en tenant compte de ce contexte.`
+    : persona();
   const res = await fetch(`${config.ollamaUrl}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -99,15 +127,20 @@ export async function askAi(question, author, context = []) {
       // la question suivante paie ~40 s de rechargement et de relecture de la
       // personnalité (le préfixe identique reste en cache tant qu'il est chargé).
       keep_alive: -1,
+      // Tout le modèle sur la carte graphique. Réparti entre carte et
+      // processeur (choix par défaut d'Ollama pour le 12B sur la RX 580), il
+      // produisait du charabia dès ~850 tokens de prompt, puis une erreur 500
+      // « token repeat limit reached ». Même vitesse dans les deux cas.
+      options: { num_gpu: 99 },
       messages: [
-        { role: 'system', content: persona() },
-        { role: 'user', content: `${prefix}${author} : ${question}` },
+        { role: 'system', content: system },
+        { role: 'user', content: `${author} : ${question}` },
       ],
     }),
     // Le premier chargement du modèle peut prendre une bonne minute.
     signal: AbortSignal.timeout(180_000),
   });
-  if (!res.ok) throw new Error(`Ollama a répondu ${res.status}`);
+  if (!res.ok) throw new Error(`Ollama a répondu ${res.status} : ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
   return data.message?.content?.trim() || '…';
 }
