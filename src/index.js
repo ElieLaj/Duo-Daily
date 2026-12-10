@@ -2,7 +2,7 @@
 // l'import de la couche base de données n'échoue avec un message obscur.
 import './preflight.js';
 
-import { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } from 'discord.js';
+import { Client, GatewayIntentBits, MessageFlags, Partials, REST, Routes, SlashCommandBuilder } from 'discord.js';
 import cron from 'node-cron';
 
 import { askAi, promptFor } from './ai.js';
@@ -48,8 +48,10 @@ import {
   getPlayerLinks,
   initializeHistory,
   listArchivedDates,
+  recordAiReply,
   recordRankSample,
   removePlayerLink,
+  setAiRating,
   setPlayerLink,
 } from './history.js';
 
@@ -94,6 +96,9 @@ const TIER_CHOICES = [
   ['Grand Maître', 'GRANDMASTER'],
   ['Challenger', 'CHALLENGER'],
 ].map(([name, value]) => ({ name, value }));
+
+// Votes proposés sous chaque réponse de l'IA.
+const RATING_EMOJIS = ['👍', '👎'];
 
 const COMMANDS = [
   new SlashCommandBuilder()
@@ -499,10 +504,18 @@ async function main() {
   // MessageContent (intent privilégié, à cocher sur le portail Discord) sert à
   // lire le message auquel on répond en pingant le bot : sans lui, Discord ne
   // fournit que le contenu des messages qui mentionnent le bot.
+  // GuildMessageReactions + partiels : les votes 👍/👎 arrivent aussi sur des
+  // réponses postées avant le dernier redémarrage, absentes du cache.
   const client = new Client({
     intents: config.ollamaUrl
-      ? [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+      ? [
+          GatewayIntentBits.Guilds,
+          GatewayIntentBits.GuildMessages,
+          GatewayIntentBits.MessageContent,
+          GatewayIntentBits.GuildMessageReactions,
+        ]
       : [GatewayIntentBits.Guilds],
+    partials: [Partials.Message, Partials.Reaction, Partials.User],
   });
 
   if (config.ollamaUrl) {
@@ -515,9 +528,13 @@ async function main() {
       typing();
       const typingTimer = setInterval(typing, 8_000);
       try {
-        const answer = await askAi(question, author, context);
+        const { answer, system, prompt, model } = await askAi(question, author, context);
         // Aucune mention réelle : le modèle ne doit pas pouvoir pinger @everyone.
-        await message.reply({ content: answer.slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
+        const sent = await message.reply({ content: answer.slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
+        await recordAiReply({ messageId: sent.id, authorId: message.author.id, system, prompt, answer, model })
+          .catch((err) => log('Réponse IA non enregistrée :', err.message));
+        // Proposés d'office pour que voter tienne en un clic.
+        for (const emoji of RATING_EMOJIS) await sent.react(emoji).catch(() => {});
       } catch (err) {
         log('Erreur IA :', err.message);
         await message.reply({ content: "⚠️ L'IA ne répond pas pour le moment.", allowedMentions: { repliedUser: false } }).catch(() => {});
@@ -525,6 +542,24 @@ async function main() {
         clearInterval(typingTimer);
       }
     });
+
+    // Votes sur les réponses de l'IA. Recomptés à chaque changement plutôt
+    // qu'incrémentés : un retrait de réaction ou un redémarrage ne fausse rien.
+    const onRating = async (reaction, user) => {
+      if (user.bot || !RATING_EMOJIS.includes(reaction.emoji.name)) return;
+      // Message d'avant le démarrage : Discord n'envoie qu'une coquille vide.
+      if (reaction.partial) await reaction.fetch().catch(() => null);
+      const { message } = reaction;
+      if (message.author?.id !== client.user.id) return;
+      // Le vote proposé d'office par le bot ne compte pas.
+      const votes = (emoji) => {
+        const r = message.reactions.cache.get(emoji);
+        return r ? r.count - (r.me ? 1 : 0) : 0;
+      };
+      await setAiRating(message.id, votes('👍'), votes('👎')).catch((err) => log('Vote IA non enregistré :', err.message));
+    };
+    client.on('messageReactionAdd', onRating);
+    client.on('messageReactionRemove', onRating);
   }
 
   client.once('clientReady', async () => {

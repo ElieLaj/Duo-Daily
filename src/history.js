@@ -89,6 +89,20 @@ function migrateSchema(db) {
       linked_by TEXT,
       linked_at INTEGER NOT NULL
     );
+
+    -- Reponses de l'IA et votes 👍/👎 recus : de quoi constituer plus tard un
+    -- jeu d'exemples pour entrainer le modele (system + prompt -> answer).
+    CREATE TABLE IF NOT EXISTS ai_replies (
+      message_id TEXT PRIMARY KEY,
+      created_at INTEGER NOT NULL,
+      author_id TEXT,
+      system TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      model TEXT,
+      up INTEGER NOT NULL DEFAULT 0,
+      down INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   // Migration additive pour une base creee avant le stockage explicite de la
@@ -745,6 +759,21 @@ export async function getPlayerLinks() {
   return new Map(
     db.prepare('SELECT player_key, discord_id FROM player_links').all().map((r) => [r.player_key, r.discord_id]),
   );
+}
+
+/** Garde une réponse de l'IA, en attente de votes. */
+export async function recordAiReply({ messageId, authorId, system, prompt, answer, model }) {
+  const db = await openDatabase();
+  db.prepare(`
+    INSERT OR IGNORE INTO ai_replies (message_id, created_at, author_id, system, prompt, answer, model)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(messageId, Date.now(), authorId, system, prompt, answer, model);
+}
+
+/** Met à jour les votes d'une réponse de l'IA ; sans effet sur un autre message. */
+export async function setAiRating(messageId, up, down) {
+  const db = await openDatabase();
+  db.prepare('UPDATE ai_replies SET up = ?, down = ? WHERE message_id = ?').run(up, down, messageId);
 }
 
 /** Dernière partie archivée parmi ces joueurs, toutes files confondues. */
