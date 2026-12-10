@@ -38,6 +38,18 @@ export function ladderPoints(entry) {
   return index * 400 + (DIVISIONS[entry.rank] ?? 0) * 100 + lp;
 }
 
+/**
+ * LP manquants avant le rang suivant (Émeraude III 30 LP → 270 LP pour
+ * Diamant). null au-dessus de Diamant : les LP n'y ont plus de plafond.
+ */
+export function lpToNextTier(entry) {
+  const points = ladderPoints(entry);
+  const tier = entry?.tier?.toUpperCase();
+  if (points === null || APEX_TIERS.includes(tier)) return null;
+  const next = TIERS[TIERS.indexOf(tier) + 1] ?? 'MASTER';
+  return { lp: (TIERS.indexOf(tier) + 1) * 400 - points, tier: TIER_FR[next] };
+}
+
 // Palier occupe sur l'echelle, LP exclus : Fer IV = 0 ... Diamant I = 27,
 // puis Maitre 28, Grand Maitre 29, Challenger 30.
 const APEX_INDEX = { MASTER: 28, GRANDMASTER: 29, CHALLENGER: 30 };
