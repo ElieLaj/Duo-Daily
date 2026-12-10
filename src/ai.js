@@ -47,7 +47,8 @@ export async function lastGameLine(discordId) {
 function messageText(msg) {
   return [
     msg.cleanContent,
-    ...msg.embeds.flatMap((e) => [e.title, e.description, ...e.fields.map((f) => `${f.name} : ${f.value}`)]),
+    // L'en-tête (author) porte le nom du joueur dans les annonces de parties.
+    ...msg.embeds.flatMap((e) => [e.author?.name, e.title, e.description, ...e.fields.map((f) => `${f.name} : ${f.value}`)]),
   ]
     .filter(Boolean)
     .join('\n')
