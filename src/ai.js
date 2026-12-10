@@ -17,6 +17,8 @@ function persona() {
   }
 }
 
+const POSTE = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'adc', UTILITY: 'support' };
+
 function ago(ms) {
   const minutes = Math.round((Date.now() - ms) / 60_000);
   if (minutes < 60) return `il y a ${minutes} min`;
@@ -40,9 +42,11 @@ export async function lastGameLine(discordId) {
   const next = lpToNextTier({ tier: m.tier_after, rank: m.rank_after, leaguePoints: m.league_points_after });
   const manque = next ? ` (à ${next.lp} LP de ${next.tier})` : '';
   const note = Number.isFinite(m.mvp_score) ? `, note ${m.mvp_score.toFixed(1)}/10` : '';
+  const poste = POSTE[m.role] ? ` ${POSTE[m.role]}` : '';
+  const vision = Number.isFinite(m.vision_score) ? `, score de vision ${m.vision_score}` : '';
   return (
-    `${m.player_label} : ${m.champion_name}, ${issue} en ${QUEUE_LABEL[m.queue_type] ?? 'classée'}, ` +
-    `${m.kills}/${m.deaths}/${m.assists}, ${m.cs} cs en ${Math.round(m.duration_sec / 60)} min${lp}${rang}${manque}${note}, ${ago(m.ended_at)}`
+    `${m.player_label} : ${m.champion_name}${poste}, ${issue} en ${QUEUE_LABEL[m.queue_type] ?? 'classée'}, ` +
+    `${m.kills}/${m.deaths}/${m.assists}, ${m.cs} cs en ${Math.round(m.duration_sec / 60)} min${vision}${lp}${rang}${manque}${note}, ${ago(m.ended_at)}`
   );
 }
 
@@ -96,16 +100,35 @@ export async function promptFor(message, botId) {
   const refName = ref?.member?.displayName ?? ref?.author.username;
   if (refText) context.push(`En réponse au message de ${nameOf(ref)} : « ${refText} »`);
 
-  const own = await lastGameLine(message.author.id).catch(() => null);
-  if (own) context.push(`Dernière game de ${author} : ${own}`);
-  if (ref && !ref.author.bot && ref.author.id !== message.author.id) {
+  // Répondre au message ou à l'annonce de quelqu'un d'autre, c'est montrer
+  // cette personne au bot : il doit la viser, pas celui qui ping (sinon il
+  // vannait l'auteur du ping avec les stats de l'annonce).
+  const target = await targetOf(ref, message.author.id, botId);
+  if (!target) {
+    const own = await lastGameLine(message.author.id).catch(() => null);
+    if (own) context.push(`Dernière game de ${author} : ${own}`);
+  } else if (!ref.author.bot) {
     const theirs = await lastGameLine(ref.author.id).catch(() => null);
     if (theirs) context.push(`Dernière game de ${refName} : ${theirs}`);
   }
 
   // Un simple ping en réponse à un message suffit à faire réagir le bot.
   const question = message.content.replace(/<@!?\d+>/g, '').trim() || (refText ? '(te ping sur ce message)' : '');
-  return { author, question, context };
+  return { author, question, context, target };
+}
+
+/**
+ * Personne visée quand on répond au message d'un autre : son pseudo, ou le
+ * joueur d'une annonce du bot (en-tête « Pseudo #TAG … »). null si on répond
+ * à soi-même, à sa propre annonce ou à une simple réponse du bot.
+ */
+async function targetOf(ref, authorId, botId) {
+  if (!ref || ref.author.id === authorId) return null;
+  if (ref.author.id !== botId) return ref.member?.displayName ?? ref.author.username;
+  const label = ref.embeds[0]?.author?.name?.match(/^(.+? #\S+)/)?.[1];
+  if (!label) return null;
+  const links = await getPlayerLinks().catch(() => new Map());
+  return links.get(label.replace(' #', '#')) === authorId ? null : label;
 }
 
 /**
@@ -113,12 +136,16 @@ export async function promptFor(message, botId) {
  * `context` : lignes de contexte (message répondu, dernière partie…).
  * Renvoie la réponse avec l'échange complet, gardé pour les votes 👍/👎.
  */
-export async function askAi(question, author, context = []) {
+export async function askAi(question, author, context = [], target = null) {
   // Le contexte va dans les consignes système, après la personnalité (dont le
   // préfixe reste en cache) : placé dans le message de l'utilisateur, le
   // modèle le prenait pour la question et répondait à côté.
   const system = context.length
-    ? `${persona()}\n\n## Contexte (faits exacts)\n\n${context.join('\n\n')}\n\nRéagis au dernier message de ${author} en tenant compte de ce contexte.`
+    ? `${persona()}\n\n## Contexte (faits exacts)\n\n${context.join('\n\n')}\n\n${
+        target
+          ? `${author} te montre ce message : commente-le en visant ${target}, pas ${author}.`
+          : `Réagis au dernier message de ${author} en tenant compte de ce contexte.`
+      }`
     : persona();
   const prompt = `${author} : ${question}`;
   const res = await fetch(`${config.ollamaUrl}/api/chat`, {

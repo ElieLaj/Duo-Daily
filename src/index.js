@@ -521,14 +521,14 @@ async function main() {
   if (config.ollamaUrl) {
     client.on('messageCreate', async (message) => {
       if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
-      const { author, question, context } = await promptFor(message, client.user.id);
+      const { author, question, context, target } = await promptFor(message, client.user.id);
       if (!question) return;
       // Discord efface « écrit… » au bout de 10 s ; la génération est plus longue.
       const typing = () => message.channel.sendTyping().catch(() => {});
       typing();
       const typingTimer = setInterval(typing, 8_000);
       try {
-        const { answer, system, prompt, model } = await askAi(question, author, context);
+        const { answer, system, prompt, model } = await askAi(question, author, context, target);
         // Aucune mention réelle : le modèle ne doit pas pouvoir pinger @everyone.
         const sent = await message.reply({ content: answer.slice(0, 2000), allowedMentions: { parse: [], repliedUser: false } });
         await recordAiReply({ messageId: sent.id, authorId: message.author.id, system, prompt, answer, model })
