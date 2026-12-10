@@ -175,7 +175,11 @@ export async function askAi(question, author, context = [], target = null) {
       // processeur (choix par défaut d'Ollama pour le 12B sur la RX 580), il
       // produisait du charabia dès ~850 tokens de prompt, puis une erreur 500
       // « token repeat limit reached ». Même vitesse dans les deux cas.
-      options: { num_gpu: 99 },
+      // num_batch : même charabia, sur carte, dès qu'Ollama découpe la lecture
+      // du prompt en plusieurs lots (512 tokens par défaut ; bug Vulkan avec la
+      // fenêtre glissante de Gemma). Un seul lot pour tout prompt de moins de
+      // 2048 tokens : garder persona.md + contexte en dessous.
+      options: { num_gpu: 99, num_batch: 2048 },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: prompt },
