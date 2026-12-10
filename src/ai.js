@@ -156,7 +156,7 @@ export async function askAi(question, author, context = [], target = null) {
     ? `${persona()}\n\n## Contexte (faits exacts)\n\n${context.join('\n\n')}\n\n${
         target
           ? `${author} te montre ce message : commente-le en visant ${target}, pas ${author}.`
-          : `Réagis au dernier message de ${author} en tenant compte de ce contexte.`
+          : `Réponds au dernier message de ${author}. Ne te sers de ce contexte que s'il a un rapport avec ce qu'il dit.`
       }`
     : persona();
   const prompt = `${author} : ${question}`;
