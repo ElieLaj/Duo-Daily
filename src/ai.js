@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ROOT, config } from './config.js';
 import { QUEUE_LABEL } from './embeds.js';
 import { getLastMatch, getPlayerLinks } from './history.js';
-import { rankLabel } from './rank.js';
+import { lpToNextTier, rankLabel } from './rank.js';
 
 const PERSONA_PATH = path.join(ROOT, 'persona.md');
 
@@ -36,10 +36,13 @@ export async function lastGameLine(discordId) {
   const issue = m.remake ? 'remake' : m.win ? 'victoire' : 'défaite';
   const lp = m.lp_delta_games === 1 && Number.isFinite(m.lp_delta) ? `, ${m.lp_delta > 0 ? '+' : ''}${m.lp_delta} LP` : '';
   const rang = m.tier_after ? `, maintenant ${rankLabel({ tier: m.tier_after, rank: m.rank_after })} ${m.league_points_after} LP` : '';
+  // Calcul fait ici : le modèle se trompe sur les LP à travers les divisions.
+  const next = lpToNextTier({ tier: m.tier_after, rank: m.rank_after, leaguePoints: m.league_points_after });
+  const manque = next ? ` (à ${next.lp} LP de ${next.tier})` : '';
   const note = Number.isFinite(m.mvp_score) ? `, note ${m.mvp_score.toFixed(1)}/10` : '';
   return (
     `${m.player_label} : ${m.champion_name}, ${issue} en ${QUEUE_LABEL[m.queue_type] ?? 'classée'}, ` +
-    `${m.kills}/${m.deaths}/${m.assists}, ${m.cs} cs en ${Math.round(m.duration_sec / 60)} min${lp}${rang}${note}, ${ago(m.ended_at)}`
+    `${m.kills}/${m.deaths}/${m.assists}, ${m.cs} cs en ${Math.round(m.duration_sec / 60)} min${lp}${rang}${manque}${note}, ${ago(m.ended_at)}`
   );
 }
 
