@@ -519,8 +519,21 @@ async function main() {
   });
 
   if (config.ollamaUrl) {
+    // Une question en attente par personne : Ollama les traite une par une
+    // (~15 s chacune), et un spammeur faisait attendre tout le salon.
+    const waiting = new Set();
     client.on('messageCreate', async (message) => {
       if (message.author.bot || !message.mentions.users.has(client.user.id)) return;
+      if (waiting.has(message.author.id)) return void message.react('🙄').catch(() => {});
+      waiting.add(message.author.id);
+      try {
+        await answerPing(message);
+      } finally {
+        waiting.delete(message.author.id);
+      }
+    });
+
+    async function answerPing(message) {
       const { author, question, context, target } = await promptFor(message, client.user.id);
       if (!question) return;
       // Discord efface « écrit… » au bout de 10 s ; la génération est plus longue.
@@ -541,7 +554,7 @@ async function main() {
       } finally {
         clearInterval(typingTimer);
       }
-    });
+    }
 
     // Votes sur les réponses de l'IA. Recomptés à chaque changement plutôt
     // qu'incrémentés : un retrait de réaction ou un redémarrage ne fausse rien.
