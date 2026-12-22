@@ -1,6 +1,6 @@
 /**
  * Agrégats du site, sans dépendance au navigateur pour rester testables.
- * Une partie : { p, id, t, c, k, d, a, cs, dur, w, lp, mvp, duo }.
+ * Une partie : { p, id, t, c, k, d, a, cs, dur, w, lp, mvp, role, duo }.
  */
 
 /**
@@ -54,6 +54,27 @@ export function summarize(games) {
     .map((c) => ({ ...c, kda: kda(c) }))
     .sort((a, b) => b.games - a.games || b.wins - a.wins);
   return s;
+}
+
+export function groupBy(list, keyOf) {
+  const map = new Map();
+  for (const item of list) {
+    const key = keyOf(item);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
+  }
+  return map;
+}
+
+/**
+ * Un bilan par valeur de `keyOf` (champion, poste, moment…), du plus joué au
+ * moins joué. Une clé nulle veut dire « inconnu » : la partie est laissée de côté.
+ */
+export function breakdown(games, keyOf) {
+  return [...groupBy(games, keyOf)]
+    .filter(([key]) => key != null)
+    .map(([key, list]) => ({ key, ...summarize(list) }))
+    .sort((a, b) => b.games - a.games || b.wins - a.wins);
 }
 
 /**

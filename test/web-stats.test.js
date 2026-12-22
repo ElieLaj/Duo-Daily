@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { duos, summarize } from '../web/public/stats.js';
+import { breakdown, duos, summarize } from '../web/public/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -27,6 +27,14 @@ test('summarize : aucun match ne donne ni ratio ni division par zéro', () => {
   assert.equal(s.winrate, null);
   assert.equal(s.kda, null);
   assert.equal(s.streak, 0);
+});
+
+test('breakdown : un bilan par clé, clés inconnues écartées', () => {
+  const list = breakdown(
+    [game(1, { role: 'TOP' }), game(0, { role: 'MIDDLE' }), game(1, { role: 'MIDDLE' }), game(1, { role: null })],
+    (g) => g.role,
+  );
+  assert.deepEqual(list.map((s) => [s.key, s.games, s.winrate]), [['MIDDLE', 2, 0.5], ['TOP', 1, 1]]);
 });
 
 test('duos : une partie partagée ne compte qu\'une fois', () => {

@@ -1,5 +1,5 @@
-import { rankLabel, tierColor } from './rank.js';
-import { duos, summarize } from './stats.js';
+import { lpToNextTier, rankLabel, tierColor } from './rank.js';
+import { breakdown, duos, groupBy, summarize } from './stats.js';
 
 // En dessous, un ratio ne veut rien dire : 2 victoires sur 2 ne font pas un
 // joueur à 100 % de winrate. Ces joueurs passent sous les autres au tri.
@@ -7,7 +7,12 @@ const MIN_GAMES = 10;
 const RATIOS = new Set(['winrate', 'kda', 'mvp']);
 const OPGG = 'https://op.gg/fr/lol/summoners/euw/';
 
-const state = { data: null, period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [] };
+const POSTES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
+const MOMENTS = ['Nuit (0 h – 6 h)', 'Matin (6 h – 12 h)', 'Après-midi (12 h – 18 h)', 'Soir (18 h – 0 h)'];
+
+const state = { data: null, period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [], filters: {}, duel: [] };
+// Séries affichées par courbe, pour l'infobulle au survol.
+const curves = {};
 
 const $ = (selector) => document.querySelector(selector);
 // Les Riot ID sont saisis par les joueurs : tout texte passe par ici avant innerHTML.
@@ -19,7 +24,23 @@ const tone = (n) => (n > 0 ? 'win' : n < 0 ? 'loss' : 'muted');
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const dateTime = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 const dateOnly = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' });
+const parisHour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' });
 const hex = (entry) => `#${tierColor(entry).toString(16).padStart(6, '0')}`;
+
+// L'état de navigation vit dans l'URL : une fiche ou un duel se partage par
+// simple copier-coller, et le bouton Précédent fonctionne.
+const params = () => new URLSearchParams(location.hash.slice(1));
+
+function link(changes) {
+  const q = params();
+  for (const [name, value] of Object.entries(changes)) value ? q.set(name, value) : q.delete(name);
+  return `#${q}`;
+}
+
+function go(changes) {
+  history.pushState(null, '', link(changes));
+  route();
+}
 
 function riotId(key) {
   const cut = key.lastIndexOf('#');
@@ -50,21 +71,12 @@ function winrate(r) {
   return `<span class="wr">${pct(r.winrate)}<span class="bar"><i class="${r.winrate >= 0.5 ? 'w' : 'l'}" style="width:${width}%"></i></span></span>`;
 }
 
-function group(list) {
-  const map = new Map();
-  for (const item of list) {
-    if (!map.has(item.p)) map.set(item.p, []);
-    map.get(item.p).push(item);
-  }
-  return map;
-}
-
 function build() {
   const { data, period } = state;
   state.since = period ? Date.now() - period * 864e5 : 0;
   state.games = data.matches.filter((g) => g.t >= state.since);
-  const games = group(state.games);
-  const samples = group(data.samples);
+  const games = groupBy(state.games, (g) => g.p);
+  const samples = groupBy(data.samples, (s) => s.p);
 
   state.rows = data.players
     .map((player) => {
@@ -144,12 +156,104 @@ function gameRow(g, withPlayer) {
 const gameHead = (withPlayer) =>
   `<thead><tr><th>Date</th>${withPlayer ? '<th class="left">Joueur</th>' : ''}<th class="left">Champion</th><th>Résultat</th><th>K/D/A</th><th class="opt">CS</th><th class="opt">Durée</th><th>LP</th><th class="opt">Note</th></tr></thead>`;
 
+/** Remplit une liste sans la reconstruire à l'identique : elle peut être ouverte. */
+function fillSelect(name, options, value) {
+  const el = $(`select[name="${name}"]`);
+  const html = options.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+  if (el.filled !== html) {
+    el.innerHTML = html;
+    el.filled = html;
+  }
+  el.value = value;
+  el.before = value;
+}
+
+const playerOptions = () => state.rows.map((r) => [r.key, r.label]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+
 function renderHistory() {
-  const list = state.games.slice(-state.shown).reverse();
+  const { fj, fc, fr: result } = state.filters;
+  fillSelect('fj', [['', 'Tous les joueurs'], ...playerOptions()], fj);
+  fillSelect('fc', [['', 'Tous les champions'], ...Object.entries(state.data.champions).map(([id, c]) => [id, c.name]).sort((a, b) => a[1].localeCompare(b[1], 'fr'))], fc);
+  $('select[name="fr"]').value = result;
+
+  const games = state.games.filter(
+    (g) => (!fj || g.p === fj) && (!fc || g.c === fc) && (!result || Boolean(g.w) === (result === 'v')),
+  );
+  const s = summarize(games);
+  $('#feed-sum').textContent = s.games
+    ? [
+        `${s.games} partie${s.games > 1 ? 's' : ''}`,
+        // Filtré sur un résultat, le winrate vaudrait toujours 0 ou 100 %.
+        !result && `${s.wins} V – ${s.losses} D · ${pct(s.winrate)}`,
+        `KDA ${fr(s.kda, 2)}`,
+      ].filter(Boolean).join(' · ')
+    : '';
+
+  const list = games.slice(-state.shown).reverse();
   $('#feed').innerHTML = list.length
     ? `${gameHead(true)}<tbody>${list.map((g) => gameRow(g, true)).join('')}</tbody>`
+    : '<caption class="empty">Aucune partie ne correspond.</caption>';
+  $('#more').hidden = games.length <= state.shown;
+}
+
+function renderChampions() {
+  const list = breakdown(state.games, (g) => g.c);
+  $('#champs').innerHTML = list.length
+    ? `<thead><tr><th class="left">Champion</th><th>Parties</th><th>Winrate</th><th>KDA</th><th class="opt">Note</th><th class="left">Joué surtout par</th></tr></thead><tbody>${list.map((c) => {
+      const [main] = breakdown(state.games.filter((g) => g.c === c.key), (g) => g.p);
+      return `
+        <tr>
+          <td class="left"><a class="player" href="${esc(link({ vue: 'historique', fc: c.key, fj: '', fr: '', joueur: '' }))}">${champ(c.key, true)}</a></td>
+          <td>${c.games}<small> ${c.wins}V ${c.losses}D</small></td>
+          <td>${winrate(c)}</td>
+          <td>${fr(c.kda, 2)}</td>
+          <td class="opt">${fr(c.mvp)}</td>
+          <td class="left"><button class="player" data-p="${esc(main.key)}"><span>${playerName(main.key)}</span></button><small> ${main.games} partie${main.games > 1 ? 's' : ''}, ${pct(main.winrate)}</small></td>
+        </tr>`;
+    }).join('')}</tbody>`
     : '<caption class="empty">Aucune partie sur cette période.</caption>';
-  $('#more').hidden = state.games.length <= state.shown;
+}
+
+function renderDuel() {
+  const byRank = [...state.rows].sort((a, b) => (b.ladder ?? -1) - (a.ladder ?? -1));
+  const find = (key) => state.rows.find((r) => r.key === key);
+  const a = find(state.duel[0]) ?? byRank.find((r) => r.key !== state.duel[1]);
+  const b = byRank.find((r) => r.key === state.duel[1] && r !== a) ?? byRank.find((r) => r !== a);
+  $('#duel-body').hidden = !b;
+  if (!b) return;
+  fillSelect('a', playerOptions(), a.key);
+  fillSelect('b', playerOptions(), b.key);
+
+  // [libellé, valeur comparée, affichage, sens : 1 = plus haut gagne, -1 = plus bas, 0 = neutre, ratio]
+  const lines = [
+    ['Rang', (r) => r.ladder, (r) => rank(r.current), 1],
+    ['Pic', (r) => r.peak?.l, (r) => rank(r.peak), 1],
+    ['± LP', (r) => (r.games ? r.lp : null), (r) => (r.games ? signed(r.lp) : '–'), 1],
+    ['Parties', (r) => r.games, (r) => `${r.games}<small> ${r.wins}V ${r.losses}D</small>`, 0],
+    ['Winrate', (r) => r.winrate, (r) => pct(r.winrate), 1, true],
+    ['KDA', (r) => r.kda, (r) => fr(r.kda, 2), 1, true],
+    ['Note moyenne', (r) => r.mvp, (r) => fr(r.mvp), 1, true],
+    ['CS / min', (r) => r.csMin, (r) => fr(r.csMin), 1, true],
+    ['Morts par partie', (r) => (r.games ? r.deaths / r.games : null), (r) => (r.games ? fr(r.deaths / r.games) : '–'), -1, true],
+    ['Meilleure série', (r) => r.bestWin, (r) => (r.bestWin ? `${r.bestWin} V` : '–'), 1],
+    ['Champion favori', () => null, (r) => (r.champions[0] ? champ(r.champions[0].id, true) : '–'), 0],
+  ];
+  const fair = Math.min(a.games, b.games) >= MIN_GAMES;
+  const cell = (show, r, wins) => `<td class="${wins ? 'best' : ''}">${show(r)}${wins ? '<span class="sr"> (meilleur)</span>' : ''}</td>`;
+  $('#duel-table').innerHTML = `
+    <thead><tr><th class="left"></th>${[a, b].map((r, i) => `<th><button class="player" data-p="${esc(r.key)}"><i class="key s${i}"></i><span>${playerName(r.key)}</span></button></th>`).join('')}</tr></thead>
+    <tbody>${lines.map(([label, value, show, way, ratio]) => {
+      const [x, y] = [value(a), value(b)];
+      const gap = way && x != null && y != null && (!ratio || fair) ? way * (x - y) : 0;
+      return `<tr><th scope="row" class="left">${label}</th>${cell(show, a, gap > 0)}${cell(show, b, gap < 0)}</tr>`;
+    }).join('')}</tbody>`;
+  $('#duel-curve').innerHTML = curve('duel', [a, b]);
+
+  const pair = [a.key, b.key].sort().join('\u0000');
+  const together = duos(state.games).find((d) => d.players.join('\u0000') === pair);
+  $('#duel-duo').textContent = together
+    ? `Ensemble : ${together.games} partie${together.games > 1 ? 's' : ''}, ${together.wins} V – ${together.games - together.wins} D (${pct(together.wins / together.games)}).`
+    : 'Aucune partie en duo sur cette période.';
 }
 
 function renderRecords() {
@@ -167,15 +271,30 @@ function renderRecords() {
     ['Le plus de morts par partie', best(qualified, (r) => r.deaths / r.games), (r) => fr(r.deaths / r.games), (r) => `${r.deaths} morts au total`],
   ];
 
+  const card = (title, key, value, detail) => `
+      <button class="card" data-p="${esc(key)}">
+        <span class="card-title">${title}</span>
+        <span class="card-value">${value}</span>
+        <span class="card-player">${playerName(key)}</span>
+        <span class="muted">${detail}</span>
+      </button>`;
+
+  const top = (key) => best(state.games.filter((g) => g[key] != null), (g) => g[key]);
+  $('#game-cards').innerHTML = [
+    ['Le plus de kills', top('k'), (g) => g.k],
+    ['Le plus d\'assists', top('a'), (g) => g.a],
+    ['Le plus de morts', top('d'), (g) => g.d],
+    ['Meilleure note', top('mvp'), (g) => `${fr(g.mvp)} / 10`],
+    ['Le plus de CS', top('cs'), (g) => g.cs],
+    ['Partie la plus longue', top('dur'), (g) => clock(g.dur)],
+  ]
+    .filter(([, g]) => g)
+    .map(([title, g, value]) => card(title, g.p, value(g), `${esc(state.data.champions[g.c]?.name ?? g.c)}, ${g.k}/${g.d}/${g.a}, ${g.w ? 'victoire' : 'défaite'} le ${dateOnly.format(g.t)}`))
+    .join('') || '<p class="empty">Aucune partie sur cette période.</p>';
+
   $('#cards').innerHTML = cards
     .filter(([, r]) => r)
-    .map(([title, r, value, detail]) => `
-      <button class="card" data-p="${esc(r.key)}">
-        <span class="card-title">${title}</span>
-        <span class="card-value">${value(r)}</span>
-        <span class="card-player">${playerName(r.key)}</span>
-        <span class="muted">${detail(r)}</span>
-      </button>`).join('') || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
+    .map(([title, r, value, detail]) => card(title, r.key, value(r), detail(r))).join('') || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
 
   const pairs = duos(state.games).filter((d) => d.games >= 3).slice(0, 10);
   $('#duos').innerHTML = pairs.length
@@ -189,34 +308,83 @@ function renderRecords() {
     : '<caption class="empty">Aucun duo avec au moins 3 parties sur cette période.</caption>';
 }
 
-/** Courbe du rang : un point par changement de position relevé par le bot. */
-function curve(samples) {
-  const points = samples.filter((s) => s.t >= state.since);
-  if (points.length < 2) return '';
+/**
+ * Courbe du rang, un point par changement de position relevé par le bot.
+ * @param rows un joueur (fiche) ou deux (duel), sur la même échelle.
+ */
+function curve(id, rows) {
+  const series = rows
+    .map((r, i) => ({ i, key: r.key, points: r.samples.filter((s) => s.t >= state.since) }))
+    .filter((s) => s.points.length > 1);
+  delete curves[id];
+  if (!series.length) return '';
   const W = 640;
   const H = 150;
   const pad = 6;
-  const t0 = points[0].t;
-  const t1 = points.at(-1).t;
-  const low = points.reduce((a, b) => (b.l < a.l ? b : a));
-  const high = points.reduce((a, b) => (b.l > a.l ? b : a));
+  const all = series.flatMap((s) => s.points);
+  const t0 = Math.min(...series.map((s) => s.points[0].t));
+  const t1 = Math.max(...series.map((s) => s.points.at(-1).t));
+  const low = all.reduce((a, b) => (b.l < a.l ? b : a));
+  const high = all.reduce((a, b) => (b.l > a.l ? b : a));
   const x = (t) => pad + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * pad);
   const y = (l) => H - pad - ((l - low.l) / (high.l - low.l || 1)) * (H - 2 * pad);
-  const label = (s) => `${esc(rankLabel(s))} ${s.leaguePoints} LP`;
+  curves[id] = { series, t0, t1, pad: pad / W };
   return `
-    <figure class="curve">
-      <figcaption><span>${label(high)}</span><span class="muted">plus haut</span></figcaption>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution du rang, de ${label(low)} à ${label(high)}">
-        <polyline points="${points.map((s) => `${x(s.t).toFixed(1)},${y(s.l).toFixed(1)}`).join(' ')}" />
-      </svg>
-      <figcaption><span>${label(low)}</span><span class="muted">${dateOnly.format(t0)} → ${dateOnly.format(t1)}</span></figcaption>
+    <figure class="curve" data-curve="${id}">
+      ${rows.length > 1 ? `<p class="legend">${series.map((s) => `<span><i class="key s${s.i}"></i>${playerName(s.key)}</span>`).join('')}</p>` : ''}
+      <figcaption><span>${position(high)}</span><span class="muted">plus haut</span></figcaption>
+      <div class="plot">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution du rang, de ${position(low)} à ${position(high)}">
+          ${series.map((s) => `<polyline class="s${s.i}" points="${s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(' ')}" />`).join('')}
+        </svg>
+        <i class="cross" hidden></i><div class="tip" hidden></div>
+      </div>
+      <figcaption><span>${position(low)}</span><span class="muted">${dateOnly.format(t0)} → ${dateOnly.format(t1)}</span></figcaption>
     </figure>`;
+}
+
+const position = (s) => `${esc(rankLabel(s))} ${s.leaguePoints} LP`;
+
+/** Infobulle de la courbe : le rang de chacun à la date survolée. */
+function hoverCurve(event) {
+  const plot = event.target.closest?.('.plot');
+  for (const el of document.querySelectorAll('.cross, .tip')) if (el.parentNode !== plot) el.hidden = true;
+  const data = curves[plot?.parentNode.dataset.curve];
+  if (!data) return;
+  const box = plot.getBoundingClientRect();
+  const at = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+  const ratio = Math.min(1, Math.max(0, (at - data.pad) / (1 - 2 * data.pad)));
+  const t = data.t0 + ratio * (data.t1 - data.t0);
+  const [cross, tip] = plot.querySelectorAll('.cross, .tip');
+  cross.style.left = `${at * 100}%`;
+  tip.style.left = `${at * 100}%`;
+  tip.style.transform = `translateX(${-at * 100}%)`;
+  tip.innerHTML = `<span class="muted">${dateTime.format(t)}</span>${data.series.map((s) => {
+    // Le rang tient jusqu'au relevé suivant : c'est le dernier connu qui compte.
+    const known = s.points.findLast((p) => p.t <= t);
+    return `<span><i class="key s${s.i}"></i>${known ? position(known) : '–'}</span>`;
+  }).join('')}`;
+  cross.hidden = tip.hidden = false;
+}
+
+/** Bilans par poste, seul ou en duo, et par moment de la journée. */
+function habits(games) {
+  const groups = [
+    ['Poste', (g) => POSTES[g.role]],
+    // duo null = partie archivée avant ce suivi : on ne sait pas.
+    ['Équipe', (g) => (g.duo == null ? null : g.duo ? 'En duo' : 'Seul')],
+    ['Moment', (g) => MOMENTS[Math.floor(Number(parisHour.format(g.t)) / 6)]],
+  ];
+  return groups.map(([title, keyOf]) => breakdown(games, keyOf).map((s, i) => `
+    <tr${i ? '' : ' class="first"'}><td class="left muted">${i ? '' : title}</td><td class="left">${s.key}</td><td>${s.games}</td><td>${winrate(s)}</td><td>${fr(s.kda, 2)}</td></tr>`).join('')).join('');
 }
 
 function openPlayer(key) {
   const r = state.rows.find((row) => row.key === key);
   if (!r) return;
   const [name, tag] = riotId(key);
+  const next = lpToNextTier(r.current);
+  const rival = state.rows.find((row) => row !== r);
   const tiles = [
     ['Parties', r.games, `${r.wins} V – ${r.losses} D`],
     ['Winrate', pct(r.winrate), ''],
@@ -234,10 +402,16 @@ function openPlayer(key) {
         <h2>${esc(name)}<small>#${esc(tag)}</small></h2>
         <p>${rank(r.current)}</p>
         <p class="muted">${r.peak ? `Pic : ${esc(rankLabel(r.peak))} ${r.peak.leaguePoints} LP · ` : ''}<a href="${OPGG}${encodeURIComponent(name)}-${encodeURIComponent(tag)}" target="_blank" rel="noopener noreferrer">Profil op.gg</a></p>
+        ${next ? `<p class="muted">Encore <b class="goal">${next.lp} LP</b> avant ${next.tier}</p>` : ''}
+        <p class="actions">
+          ${rival ? `<a href="${esc(link({ vue: 'duel', a: key, b: '', joueur: '' }))}">Comparer</a>` : ''}
+          <a href="${esc(link({ vue: 'historique', fj: key, fc: '', fr: '', joueur: '' }))}">Toutes ses parties</a>
+          <button data-copy>Copier le lien</button>
+        </p>
       </div>
     </header>
     <div class="tiles">${tiles.map(([label, value, detail]) => `<div><span class="card-title">${label}</span><b>${value}</b><span class="muted">${detail}</span></div>`).join('')}</div>
-    ${curve(r.samples)}
+    ${curve('fiche', [r])}
     ${r.champions.length ? `
       <h3>Champions</h3>
       <div class="scroll"><table>
@@ -245,6 +419,11 @@ function openPlayer(key) {
         <tbody>${r.champions.slice(0, 8).map((c) => `
           <tr><td class="left">${champ(c.id, true)}</td><td>${c.games}</td><td>${winrate({ games: c.games, winrate: c.wins / c.games })}</td><td>${fr(c.kda, 2)}</td></tr>`).join('')}
         </tbody>
+      </table></div>
+      <h3>Habitudes</h3>
+      <div class="scroll"><table>
+        <thead><tr><th class="left"></th><th class="left"></th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
+        <tbody>${habits(r.list)}</tbody>
       </table></div>
       <h3>Dernières parties</h3>
       <div class="scroll"><table>${gameHead(false)}<tbody>${r.list.slice(-15).reverse().map((g) => gameRow(g, false)).join('')}</tbody></table></div>` : ''}`;
@@ -267,33 +446,61 @@ function render() {
   $('[data-period="0"]').textContent = data.seasonStart ? 'Saison' : 'Tout';
   renderBoard();
   renderHistory();
+  renderChampions();
+  renderDuel();
   renderRecords();
+}
+
+/** Applique l'URL à la page. Tout y est modifiable à la main : rien n'est cru sur parole. */
+function route() {
+  if (!state.data) return;
+  const q = params();
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  const tab = tabs.find((b) => b.dataset.tab === q.get('vue')) ?? tabs[0];
+  const periods = [...document.querySelectorAll('[data-period]')];
+  const period = periods.find((b) => b.dataset.period === q.get('periode')) ?? periods[0];
+  for (const b of [...tabs, ...periods]) b.setAttribute('aria-pressed', b === tab || b === period);
+  for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== tab.dataset.tab;
+
+  const known = (name, ok) => (ok(q.get(name)) ? q.get(name) : '');
+  const isPlayer = (key) => state.data.players.some((p) => p.key === key);
+  state.period = Number(period.dataset.period);
+  state.shown = 100;
+  state.filters = {
+    fj: known('fj', isPlayer),
+    fc: known('fc', (id) => Object.hasOwn(state.data.champions, id ?? '')),
+    fr: known('fr', (v) => v === 'v' || v === 'd'),
+  };
+  state.duel = [q.get('a'), q.get('b')];
+  render();
+
+  if (state.rows.some((r) => r.key === q.get('joueur'))) openPlayer(q.get('joueur'));
+  else $('#fiche').close();
 }
 
 async function load() {
   try {
     const res = await fetch('api/data');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const first = !state.data;
     state.data = await res.json();
-    render();
+    // Au rafraîchissement, la fiche ouverte et la pagination ne bougent pas.
+    if (first) route();
+    else render();
   } catch {
     if (!state.data) $('#chips').textContent = 'Données indisponibles pour le moment, nouvelle tentative dans 2 minutes.';
   }
 }
 
 document.addEventListener('click', (event) => {
-  const el = event.target.closest('[data-tab],[data-period],[data-sort],[data-more],[data-p]');
+  const el = event.target.closest('[data-tab],[data-period],[data-sort],[data-more],[data-copy],[data-p]');
   if (!el || !state.data) return;
   const { tab, period, sort, p } = el.dataset;
 
   if (tab) {
-    for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== tab;
-    for (const button of document.querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed', button === el);
+    go({ vue: tab === 'classement' ? '' : tab });
   } else if (period !== undefined) {
-    state.period = Number(period);
-    state.shown = 100;
-    for (const button of document.querySelectorAll('[data-period]')) button.setAttribute('aria-pressed', button === el);
-    render();
+    go({ periode: period === '0' ? '' : period });
   } else if (sort) {
     state.dir = state.sort === sort ? -state.dir : -1;
     state.sort = sort;
@@ -301,9 +508,33 @@ document.addEventListener('click', (event) => {
   } else if ('more' in el.dataset) {
     state.shown += 100;
     renderHistory();
+  } else if ('copy' in el.dataset) {
+    // Le presse-papiers n'existe qu'en HTTPS : à défaut, le lien s'affiche.
+    Promise.resolve(navigator.clipboard?.writeText(location.href) ?? Promise.reject())
+      .then(() => { el.textContent = 'Lien copié'; })
+      .catch(() => prompt('Lien de la fiche', location.href));
   } else if (p) {
-    openPlayer(p);
+    go({ joueur: p });
   }
+});
+
+document.addEventListener('change', (event) => {
+  const { name, value } = event.target;
+  if (!event.target.matches('select') || !state.data) return;
+  // Choisir le joueur d'en face échange les deux côtés du duel.
+  const [a, b] = ['a', 'b'].map((n) => $(`select[name="${n}"]`));
+  if (event.target === a || event.target === b) {
+    const other = event.target === a ? b : a;
+    return go({ [name]: value, [other.name]: other.value === value ? event.target.before : other.value });
+  }
+  go({ [name]: value });
+});
+document.addEventListener('pointermove', hoverCurve);
+document.addEventListener('pointerdown', hoverCurve);
+window.addEventListener('popstate', route);
+// Échap et la croix ferment la fiche : l'URL suit.
+$('#fiche').addEventListener('close', () => {
+  if (params().has('joueur')) go({ joueur: '' });
 });
 
 load();

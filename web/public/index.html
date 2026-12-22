@@ -8,7 +8,7 @@
 <style>
   :root {
     --bg: #0d0f13; --surface: #161920; --raised: #1d212a; --line: #282d38;
-    --text: #ebe8e1; --muted: #8c93a1; --accent: #e9b44c; --win: #4fd08c; --loss: #f2646e;
+    --text: #ebe8e1; --muted: #8c93a1; --accent: #e9b44c; --win: #4fd08c; --loss: #f2646e; --first: #c98f1f; --second: #4f8fe8;
     --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
     color-scheme: dark;
   }
@@ -31,6 +31,7 @@
 
   nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 16px 0; }
   .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .player .key { margin: 0; }
   .seg button { padding: 7px 14px; border-radius: 7px; color: var(--muted); font-weight: 600; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: #1a1405; }
 
@@ -74,7 +75,7 @@
 
   h2, h3 { font-family: var(--display); text-transform: uppercase; letter-spacing: .03em; }
   h3, .h3 { margin: 26px 0 10px; font-size: 15px; color: var(--muted); }
-  #cards, .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .cards, .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
   .card, .tiles > div { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-height: 80px; }
   .card:hover { border-color: var(--accent); }
   .card-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
@@ -94,11 +95,41 @@
   .fiche-head p { margin: 4px 0 0; }
   .curve { margin: 18px 0 0; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .curve svg { display: block; width: 100%; height: 150px; margin: 6px 0; }
-  .curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .curve polyline { fill: none; stroke: var(--first); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .curve figcaption { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
 
+  .curve .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+  .key { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 7px; vertical-align: middle; flex: none; }
+  .key.s0 { background: var(--first); } .key.s1 { background: var(--second); }
+  .curve polyline.s1 { stroke: var(--second); }
+  .plot { position: relative; touch-action: pan-y; }
+  .cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); pointer-events: none; }
+  .tip { position: absolute; top: 4px; display: grid; gap: 2px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  .cross[hidden], .tip[hidden] { display: none; }
+
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .filters p { margin: 0 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; max-width: 100%; }
+  a.player { color: inherit; text-decoration: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fiche-head .actions { margin-top: 12px; }
+  .actions > * { padding: 6px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+  .actions > :hover { border-color: var(--accent); color: var(--accent); }
+  .goal { color: var(--text); }
+  tbody tr + tr:not(.first) td:first-child:empty { border-top-color: transparent; }
+  tbody th { border-bottom: 0; }
+  tbody tr + tr th { border-top: 1px solid var(--line); }
+  #duel-table thead th { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
+  #duel-table td { width: 38%; }
+  .best { font-weight: 700; color: var(--win); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
   footer { margin: 44px 0 28px; color: var(--muted); font-size: 12px; line-height: 1.6; }
-  @media (max-width: 720px) { .opt { display: none; } th, td { padding: 9px 8px; } .bar { width: 44px; } }
+  @media (max-width: 720px) { .opt { display: none; } th, td { padding: 9px 8px; } .bar { width: 44px; }
+    .seg { flex-wrap: wrap; }
+    #duel-table { table-layout: fixed; white-space: normal; }
+    #duel-table th, #duel-table td { width: auto; overflow-wrap: anywhere; }
+    #duel-table .rank, #duel-table .player { flex-wrap: wrap; justify-content: center; text-align: center; } }
 </style>
 </head>
 <body>
@@ -115,6 +146,8 @@
     <div class="seg" role="group" aria-label="Vue">
       <button data-tab="classement" aria-pressed="true">Classement</button>
       <button data-tab="historique" aria-pressed="false">Historique</button>
+      <button data-tab="champions" aria-pressed="false">Champions</button>
+      <button data-tab="duel" aria-pressed="false">Duel</button>
       <button data-tab="records" aria-pressed="false">Records</button>
     </div>
     <div class="seg" role="group" aria-label="Période">
@@ -129,18 +162,45 @@
       <div class="scroll"><table id="board"></table></div>
     </section>
     <section id="historique" hidden>
+      <div class="filters">
+        <select name="fj" aria-label="Joueur"></select>
+        <select name="fc" aria-label="Champion"></select>
+        <select name="fr" aria-label="Résultat">
+          <option value="">Victoires et défaites</option>
+          <option value="v">Victoires</option>
+          <option value="d">Défaites</option>
+        </select>
+        <p id="feed-sum" aria-live="polite"></p>
+      </div>
       <div class="scroll"><table id="feed"></table></div>
       <button id="more" data-more hidden>Afficher 100 parties de plus</button>
     </section>
+    <section id="champions" hidden>
+      <div class="scroll"><table id="champs"></table></div>
+    </section>
+    <section id="duel" hidden>
+      <div id="duel-body">
+        <div class="filters">
+          <select name="a" aria-label="Premier joueur"></select>
+          <span class="muted">contre</span>
+          <select name="b" aria-label="Second joueur"></select>
+          <p id="duel-duo" aria-live="polite"></p>
+        </div>
+        <div class="scroll"><table id="duel-table"></table></div>
+        <div id="duel-curve"></div>
+      </div>
+    </section>
     <section id="records" hidden>
-      <div id="cards"></div>
+      <div id="cards" class="cards"></div>
+      <h2 class="h3">Sur une seule partie</h2>
+      <div id="game-cards" class="cards"></div>
       <h2 class="h3">Duos les plus joués</h2>
       <div class="scroll"><table id="duos"></table></div>
     </section>
   </main>
 
   <footer>
-    Les ratios (winrate, KDA, note) ne classent un joueur qu'à partir de 10 parties sur la période.
+    Les ratios (winrate, KDA, note) ne classent ou ne départagent les joueurs qu'à partir de 10 parties sur la période.
     Seules les parties observées par Duo Daily sont comptées.<br>
     Duo Daily n'est pas approuvé par Riot Games et ne reflète ni les opinions ni les avis de Riot Games
     ou de toute personne impliquée officiellement dans la production ou la gestion de League of Legends.
