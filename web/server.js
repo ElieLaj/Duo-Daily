@@ -36,6 +36,7 @@ const FILES = {
   '/app.js': ['public/app.js', JS],
   '/stats.js': ['public/stats.js', JS],
   '/rank.js': ['../src/rank.js', JS],
+  '/logo.png': ['public/logo.png', 'image/png'],
   '/robots.txt': ['public/robots.txt', 'text/plain; charset=utf-8'],
 };
 
