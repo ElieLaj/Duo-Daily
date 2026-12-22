@@ -247,6 +247,19 @@ cd ~/bot-elo && git pull && docker restart bot-elo
 
 Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répondre via Ollama (`OLLAMA_URL`, `OLLAMA_MODEL`) ; sa personnalité est dans `persona.md`.
 
+### Site de classement
+
+`web/server.js` sert un classement public (rangs, winrate, historique combiné, records, fiche par joueur) à partir de `data/history.sqlite`, ouvert en lecture seule. C'est un conteneur séparé du bot, qui ne voit ni `.env` ni aucun secret :
+
+```sh
+cd ~/bot-elo && docker run -d --name bot-elo-web --restart unless-stopped --user 1000:1000 \
+  -e TZ=Europe/Paris -p 3013:3013 \
+  -v "$PWD/web:/app/web:ro" -v "$PWD/src:/app/src:ro" -v "$PWD/package.json:/app/package.json:ro" \
+  -v "$PWD/data:/app/data" -w /app node:24-alpine node web/server.js
+```
+
+Pour ne compter que la nouvelle saison, recrée le conteneur avec `-e SEASON_START=2027-01-08T12:00:00+01:00` (ISO 8601) : parties, rangs et pics antérieurs disparaissent du site, sans rien effacer de la base. Les fichiers de `web/public/` sont relus à chaque requête ; seul un changement de `web/server.js` demande `docker restart bot-elo-web`.
+
 ## Fonctionnement
 
 | Fichier | Rôle |

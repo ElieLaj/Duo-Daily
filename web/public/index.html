@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duo Daily – Classement SoloQ</title>
+<meta name="description" content="Le classement SoloQ suivi par Duo Daily : rangs, winrate, historique des parties et records.">
+<style>
+  :root {
+    --bg: #0d0f13; --surface: #161920; --raised: #1d212a; --line: #282d38;
+    --text: #ebe8e1; --muted: #8c93a1; --accent: #e9b44c; --win: #4fd08c; --loss: #f2646e;
+    --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  small { color: var(--muted); font-size: .82em; font-weight: 400; }
+  .muted { color: var(--muted); } .win { color: var(--win); } .loss { color: var(--loss); }
+
+  .top { padding: 40px 0 20px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #1a1710 0%, var(--bg) 100%); }
+  h1 { margin: 0; font: 700 clamp(34px, 7vw, 58px)/1 var(--display); letter-spacing: .01em; text-transform: uppercase; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .tagline { margin: 8px 0 18px; color: var(--muted); }
+  #chips { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 13px; }
+  #chips span { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+  #chips b { color: var(--text); font-family: var(--display); font-size: 15px; }
+
+  nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 16px 0; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { padding: 7px 14px; border-radius: 7px; color: var(--muted); font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #1a1405; }
+
+  .scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th, td { padding: 10px 12px; text-align: center; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+  th button { text-transform: inherit; letter-spacing: inherit; font-weight: inherit; }
+  th button:hover, th button.on { color: var(--accent); }
+  tbody tr + tr td { border-top: 1px solid var(--line); }
+  .left { text-align: left; }
+  .empty { padding: 40px 16px; color: var(--muted); text-align: center; caption-side: bottom; }
+
+  #board tbody tr { cursor: pointer; }
+  #board tbody tr:hover { background: var(--raised); }
+  #board tr.dim td:not(:nth-child(2)):not(:nth-child(3)) { opacity: .5; }
+  .pos { font: 700 18px var(--display); color: var(--muted); width: 44px; }
+  #board tbody tr:nth-child(1) .pos { color: var(--accent); font-size: 24px; }
+  #board tbody tr:nth-child(2) .pos { color: #c9ced6; font-size: 21px; }
+  #board tbody tr:nth-child(3) .pos { color: #c98a5a; font-size: 21px; }
+  #board tbody tr:nth-child(1) td:first-child { box-shadow: inset 3px 0 var(--accent); }
+
+  .player { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; text-align: left; }
+  .player:hover { color: var(--accent); }
+  .player small { margin-left: 3px; }
+  .champ { width: 28px; height: 28px; border-radius: 6px; background: var(--raised); display: inline-block; flex: none; }
+  .champ-cell { display: inline-flex; align-items: center; gap: 8px; }
+  .rank { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(255 255 255 / .12); flex: none; }
+  .wr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 600; }
+  .bar { width: 64px; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  i.w { background: var(--win); } i.l { background: var(--loss); }
+  .form i { display: inline-block; width: 8px; height: 18px; border-radius: 2px; margin: 0 1.5px; vertical-align: middle; }
+  .pill { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .pill.w { background: rgb(79 208 140 / .15); color: var(--win); } .pill.l { background: rgb(242 100 110 / .15); color: var(--loss); }
+  .duo { display: flex; gap: 8px; align-items: center; }
+
+  #more { display: block; margin: 14px auto 0; padding: 9px 18px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-weight: 600; }
+  #more:hover { color: var(--accent); border-color: var(--accent); }
+
+  h2, h3 { font-family: var(--display); text-transform: uppercase; letter-spacing: .03em; }
+  h3, .h3 { margin: 26px 0 10px; font-size: 15px; color: var(--muted); }
+  #cards, .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card, .tiles > div { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-height: 80px; }
+  .card:hover { border-color: var(--accent); }
+  .card-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+  .card-value, .tiles b { font: 700 28px/1.15 var(--display); color: var(--accent); }
+  .tiles b { color: var(--text); font-size: 24px; }
+  .card-player { font-weight: 600; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .tiles > div { background: var(--raised); }
+
+  dialog { width: min(880px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  dialog::backdrop { background: rgb(0 0 0 / .7); }
+  dialog form { position: sticky; top: 0; float: right; z-index: 1; }
+  dialog form button { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); border: 1px solid var(--line); font-size: 18px; line-height: 1; }
+  dialog .scroll { background: var(--raised); }
+  .fiche-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .fiche-head h2 { margin: 0; font-size: 30px; line-height: 1.1; text-transform: none; }
+  .fiche-head p { margin: 4px 0 0; }
+  .curve { margin: 18px 0 0; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .curve svg { display: block; width: 100%; height: 150px; margin: 6px 0; }
+  .curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .curve figcaption { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; }
+
+  footer { margin: 44px 0 28px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  @media (max-width: 720px) { .opt { display: none; } th, td { padding: 9px 8px; } .bar { width: 44px; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="wrap">
+    <h1>Duo <em>Daily</em></h1>
+    <p class="tagline">Le classement SoloQ de la bande, relevé en continu.</p>
+    <div id="chips" aria-live="polite">Chargement…</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <nav>
+    <div class="seg" role="group" aria-label="Vue">
+      <button data-tab="classement" aria-pressed="true">Classement</button>
+      <button data-tab="historique" aria-pressed="false">Historique</button>
+      <button data-tab="records" aria-pressed="false">Records</button>
+    </div>
+    <div class="seg" role="group" aria-label="Période">
+      <button data-period="0" aria-pressed="true">Tout</button>
+      <button data-period="30" aria-pressed="false">30 jours</button>
+      <button data-period="7" aria-pressed="false">7 jours</button>
+    </div>
+  </nav>
+
+  <main>
+    <section id="classement">
+      <div class="scroll"><table id="board"></table></div>
+    </section>
+    <section id="historique" hidden>
+      <div class="scroll"><table id="feed"></table></div>
+      <button id="more" data-more hidden>Afficher 100 parties de plus</button>
+    </section>
+    <section id="records" hidden>
+      <div id="cards"></div>
+      <h2 class="h3">Duos les plus joués</h2>
+      <div class="scroll"><table id="duos"></table></div>
+    </section>
+  </main>
+
+  <footer>
+    Les ratios (winrate, KDA, note) ne classent un joueur qu'à partir de 10 parties sur la période.
+    Seules les parties observées par Duo Daily sont comptées.<br>
+    Duo Daily n'est pas approuvé par Riot Games et ne reflète ni les opinions ni les avis de Riot Games
+    ou de toute personne impliquée officiellement dans la production ou la gestion de League of Legends.
+  </footer>
+</div>
+
+<dialog id="fiche" aria-label="Fiche du joueur">
+  <form method="dialog"><button aria-label="Fermer">×</button></form>
+  <div id="fiche-body"></div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
