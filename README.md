@@ -133,6 +133,9 @@ les 3 min représentent 100 appels/heure, contre 3000 autorisés. Quand une part
 est détectée, son détail et le rang sont aussi lus afin de l'annoncer et de
 l'archiver.
 
+Une partie finie depuis moins de 90 s attend le passage suivant : Riot met parfois
+jusqu'à une minute à actualiser le rang, et les LP iraient à la mauvaise partie.
+
 L'état vit dans `store.live`, **strictement séparé** de `store.players` qui porte
 le point de comparaison du résumé quotidien : la surveillance ne décale jamais
 le delta que le résumé du soir doit encore afficher. Les deux boucles écrivant

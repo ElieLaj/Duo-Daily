@@ -24,6 +24,11 @@ const LOOKBACK_MS = 6 * 3600 * 1000;
 // longue coupure ne deverse pas dix messages d'un coup.
 const MAX_ANNOUNCES = 3;
 
+// Riot publie la partie avant d'avoir mis le rang a jour. Lu trop tot, celui-ci
+// donnait 0 LP a la partie et reportait les siens sur la suivante : 20 cas sur
+// 2080 parties, tous a moins d'une minute de la fin.
+const RANK_SETTLE_MS = 90_000;
+
 /** Etat live d'un joueur, jamais melange aux instantanes du resume quotidien. */
 function liveStateOf(store, key) {
   return store.live?.[key] ?? null;
@@ -64,6 +69,11 @@ async function pollPlayer(player, store) {
 
   // Rien de neuf : ni relecture du rang, ni ecriture. C'est le cas courant.
   if (!positionBouge && primed) return { announces: [], state };
+
+  // Partie trop fraiche : on rend l'etat precedent, le passage suivant reprendra
+  // le meme lot. Le detail de la partie reste en cache d'ici la.
+  const latest = positionBouge ? await getMatchResult(ids[0], puuid) : null;
+  if (Date.now() - latest?.endedAt < RANK_SETTLE_MS) return { announces: [], state: previous };
 
   // Le rang est relu AU MEME INSTANT que la position dans l'historique. Les
   // relever separement laisse une fenetre pendant laquelle des parties non
