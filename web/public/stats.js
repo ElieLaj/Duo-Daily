@@ -49,7 +49,6 @@ export function summarize(games) {
   s.kda = s.games ? kda(s) : null;
   s.csMin = s.seconds ? s.cs / (s.seconds / 60) : null;
   s.mvp = mvpGames ? mvpSum / mvpGames : null;
-  s.form = games.slice(-5).map((g) => Boolean(g.w));
   s.champions = [...champions.values()]
     .map((c) => ({ ...c, kda: kda(c) }))
     .sort((a, b) => b.games - a.games || b.wins - a.wins);

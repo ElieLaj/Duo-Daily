@@ -18,7 +18,6 @@ test('summarize : bilan, séries et moyennes', () => {
   assert.equal(s.kda, 5);
   assert.equal(s.csMin, 6);
   assert.equal(s.mvp, 6); // les parties sans note ne tirent pas la moyenne vers zéro
-  assert.deepEqual(s.form, [true, true, false, true]);
   assert.deepEqual(s.champions.map((c) => [c.id, c.games]), [['Ahri', 3], ['Zed', 1]]);
 });
 

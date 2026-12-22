@@ -1,4 +1,4 @@
-import { lpToNextTier, rankLabel, tierColor } from './rank.js';
+import { divisionIndex, lpToNextTier, rankLabel, tierColor } from './rank.js';
 import { breakdown, duos, groupBy, summarize } from './stats.js';
 
 // En dessous, un ratio ne veut rien dire : 2 victoires sur 2 ne font pas un
@@ -60,9 +60,25 @@ function champ(id, withName = false) {
   return `<span class="champ-cell" title="${esc(c.name)}">${icon}${withName ? `<span>${esc(c.name)}</span>` : ''}</span>`;
 }
 
+/** Illustration du champion : « loading » en portrait, « splash » en paysage. */
+function art(id, kind = 'loading') {
+  // Data Dragon nomme l'illustration comme l'icône.
+  const file = state.data.champions[id]?.icon?.match(/(\w+)\.png$/)?.[1];
+  return file ? `<img class="art" src="https://ddragon.leagueoflegends.com/cdn/img/champion/${kind}/${file}_0.jpg" alt="" loading="lazy">` : '';
+}
+
+const WINGS = ['M13 17 4 12l2 5 7 5z', 'M12 13 2 6l2 5 8 5z', 'M12 9 2 0l1 5 9 6z'];
+
+/** Écusson aux couleurs du palier, avec une paire d'ailes de plus tous les trois paliers. */
+function crest(entry) {
+  const pairs = Math.min(3, 1 + Math.floor(divisionIndex(entry) / 12));
+  const wings = WINGS.slice(0, pairs).map((d) => `<path d="${d}"/>`).join('');
+  return `<svg class="crest" viewBox="0 0 32 24" aria-hidden="true" style="fill:color-mix(in srgb, ${hex(entry)} 78%, white)">${wings}<g transform="matrix(-1 0 0 1 32 0)">${wings}</g><path fill="#fff" d="m16 5 3.5 8-3.5 10-3.5-10z"/></svg>`;
+}
+
 function rank(entry) {
   if (!entry) return '<span class="muted">Non classé</span>';
-  return `<span class="rank"><i class="dot" style="background:${hex(entry)}"></i>${esc(rankLabel(entry))} <small>${entry.leaguePoints} LP</small></span>`;
+  return `<span class="rank">${crest(entry)}<span>${esc(rankLabel(entry))} <small>${entry.leaguePoints} LP</small></span></span>`;
 }
 
 function winrate(r) {
@@ -77,6 +93,7 @@ function build() {
   state.games = data.matches.filter((g) => g.t >= state.since);
   const games = groupBy(state.games, (g) => g.p);
   const samples = groupBy(data.samples, (s) => s.p);
+  const ever = groupBy(data.matches, (g) => g.p);
 
   state.rows = data.players
     .map((player) => {
@@ -88,6 +105,8 @@ function build() {
         ...player,
         ...summarize(list),
         list,
+        // Le visage du joueur : son champion le plus joué, quelle que soit la période affichée.
+        main: breakdown(ever.get(player.key) ?? [], (g) => g.c)[0]?.key,
         samples: auto,
         current,
         ladder: current?.l ?? null,
@@ -98,7 +117,7 @@ function build() {
 }
 
 const COLUMNS = [
-  ['ladder', 'Rang', ''],
+  ['ladder', 'Rang', 'left'],
   ['lp', '± LP', ''],
   ['games', 'Parties', ''],
   ['winrate', 'Winrate', ''],
@@ -106,6 +125,28 @@ const COLUMNS = [
   ['mvp', 'Note', 'opt'],
   ['streak', 'Série', 'opt'],
 ];
+
+function renderPodium() {
+  const top = state.rows.filter((r) => r.current).sort((a, b) => b.ladder - a.ladder).slice(0, 3);
+  $('#podium').innerHTML = top.map((r, i) => `
+    <button class="step" data-p="${esc(r.key)}">
+      ${art(r.main)}
+      <span class="step-pos">${i + 1}</span>
+      <span class="step-name">${playerName(r.key)}</span>
+      ${rank(r.current)}
+      <small>${r.games ? `${pct(r.winrate)} de victoires en ${r.games} partie${r.games > 1 ? 's' : ''}` : 'Aucune partie sur la période'}</small>
+    </button>`).join('');
+}
+
+/** Les dix dernières parties, de la plus ancienne à la plus récente. */
+function lastGames(list) {
+  const last = list.slice(-10);
+  if (!last.length) return '<span class="muted">–</span>';
+  return `<div class="last">${last.map((g) => {
+    const c = state.data.champions[g.c];
+    return `<span class="${g.w ? 'w' : 'l'}" title="${esc(c?.name ?? g.c)}, ${g.w ? 'victoire' : 'défaite'} ${g.k}/${g.d}/${g.a}">${c?.icon ? `<img src="${esc(c.icon)}" alt="" loading="lazy">` : '<i></i>'}</span>`;
+  }).join('')}</div><span class="sr">${last.filter((g) => g.w).length} victoires sur les ${last.length} dernières</span>`;
+}
 
 function renderBoard() {
   const { sort, dir } = state;
@@ -116,25 +157,25 @@ function renderBoard() {
 
   const head = COLUMNS.map(([key, label, cls]) => {
     const arrow = key === sort ? (dir < 0 ? ' ▾' : ' ▴') : '';
-    return `<th class="${cls}"><button data-sort="${key}" class="${key === sort ? 'on' : ''}">${label}${arrow}</button></th>`;
+    return `<th class="${cls}" aria-sort="${key !== sort ? 'none' : dir < 0 ? 'descending' : 'ascending'}"><button data-sort="${key}" class="${key === sort ? 'on' : ''}">${label}${arrow}</button></th>`;
   }).join('');
 
   const body = rows.map((r, i) => `
     <tr data-p="${esc(r.key)}" class="${bucket(r) ? 'dim' : ''}">
-      <td class="pos">${i + 1}</td>
-      <td class="left"><button class="player">${r.champions[0] ? champ(r.champions[0].id) : '<span class="champ"></span>'}<span>${playerName(r.key)}</span></button></td>
-      <td>${rank(r.current)}</td>
-      <td class="${tone(r.lp)}">${r.games ? signed(r.lp) : '–'}</td>
-      <td>${r.games}<small> ${r.wins}V ${r.losses}D</small></td>
-      <td>${winrate(r)}</td>
+      <td class="c-pos">${i + 1}</td>
+      <td class="left c-player"><button class="player">${r.main ? champ(r.main) : '<span class="champ"></span>'}<span>${playerName(r.key)}</span></button></td>
+      <td class="left c-ladder">${rank(r.current)}</td>
+      <td class="c-lp ${tone(r.lp)}">${r.games ? signed(r.lp) : '–'}</td>
+      <td class="c-games">${r.games}<small> ${r.wins}V ${r.losses}D</small></td>
+      <td class="c-winrate">${winrate(r)}</td>
       <td class="opt">${fr(r.kda, 2)}</td>
       <td class="opt">${fr(r.mvp)}</td>
       <td class="opt ${tone(r.streak)}">${r.streak ? `${Math.abs(r.streak)} ${r.streak > 0 ? 'V' : 'D'}` : '–'}</td>
-      <td class="opt form">${r.form.map((w) => `<i class="${w ? 'w' : 'l'}"></i>`).join('')}</td>
+      <td class="c-last">${lastGames(r.list)}</td>
     </tr>`).join('');
 
   $('#board').innerHTML = rows.length
-    ? `<thead><tr><th>#</th><th class="left">Joueur</th>${head}<th class="opt">Forme</th></tr></thead><tbody>${body}</tbody>`
+    ? `<thead><tr><th>#</th><th class="left">Joueur</th>${head}<th>10 dernières parties</th></tr></thead><tbody>${body}</tbody>`
     : '<caption class="empty">Aucune partie sur cette période. Le classement se remplira dès les premières games.</caption>';
 }
 
@@ -144,7 +185,7 @@ function gameRow(g, withPlayer) {
       <td class="muted">${dateTime.format(g.t)}</td>
       ${withPlayer ? `<td class="left"><button class="player" data-p="${esc(g.p)}"><span>${playerName(g.p)}</span></button></td>` : ''}
       <td class="left">${champ(g.c, true)}</td>
-      <td><span class="pill ${g.w ? 'w' : 'l'}">${g.w ? 'Victoire' : 'Défaite'}</span></td>
+      <td><span class="result ${g.w ? 'win' : 'loss'}">${g.w ? 'Victoire' : 'Défaite'}</span></td>
       <td>${g.k}/${g.d}/${g.a}</td>
       <td class="opt">${g.cs ?? '–'}<small> ${g.dur ? fr(g.cs / (g.dur / 60)) : '–'}/min</small></td>
       <td class="opt">${g.dur ? clock(g.dur) : '–'}</td>
@@ -241,7 +282,7 @@ function renderDuel() {
   const fair = Math.min(a.games, b.games) >= MIN_GAMES;
   const cell = (show, r, wins) => `<td class="${wins ? 'best' : ''}">${show(r)}${wins ? '<span class="sr"> (meilleur)</span>' : ''}</td>`;
   $('#duel-table').innerHTML = `
-    <thead><tr><th class="left"></th>${[a, b].map((r, i) => `<th><button class="player" data-p="${esc(r.key)}"><i class="key s${i}"></i><span>${playerName(r.key)}</span></button></th>`).join('')}</tr></thead>
+    <thead><tr><th class="left"></th>${[a, b].map((r, i) => `<th><button class="player" data-p="${esc(r.key)}">${r.main ? champ(r.main) : ''}<span>${playerName(r.key)}</span></button></th>`).join('')}</tr></thead>
     <tbody>${lines.map(([label, value, show, way, ratio]) => {
       const [x, y] = [value(a), value(b)];
       const gap = way && x != null && y != null && (!ratio || fair) ? way * (x - y) : 0;
@@ -271,8 +312,9 @@ function renderRecords() {
     ['Le plus de morts par partie', best(qualified, (r) => r.deaths / r.games), (r) => fr(r.deaths / r.games), (r) => `${r.deaths} morts au total`],
   ];
 
-  const card = (title, key, value, detail) => `
+  const card = (title, key, value, detail, champion) => `
       <button class="card" data-p="${esc(key)}">
+        ${art(champion)}
         <span class="card-title">${title}</span>
         <span class="card-value">${value}</span>
         <span class="card-player">${playerName(key)}</span>
@@ -289,12 +331,12 @@ function renderRecords() {
     ['Partie la plus longue', top('dur'), (g) => clock(g.dur)],
   ]
     .filter(([, g]) => g)
-    .map(([title, g, value]) => card(title, g.p, value(g), `${esc(state.data.champions[g.c]?.name ?? g.c)}, ${g.k}/${g.d}/${g.a}, ${g.w ? 'victoire' : 'défaite'} le ${dateOnly.format(g.t)}`))
+    .map(([title, g, value]) => card(title, g.p, value(g), `${esc(state.data.champions[g.c]?.name ?? g.c)}, ${g.k}/${g.d}/${g.a}, ${g.w ? 'victoire' : 'défaite'} le ${dateOnly.format(g.t)}`, g.c))
     .join('') || '<p class="empty">Aucune partie sur cette période.</p>';
 
   $('#cards').innerHTML = cards
     .filter(([, r]) => r)
-    .map(([title, r, value, detail]) => card(title, r.key, value(r), detail(r))).join('') || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
+    .map(([title, r, value, detail]) => card(title, r.key, value(r), detail(r), r.main)).join('') || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
 
   const pairs = duos(state.games).filter((d) => d.games >= 3).slice(0, 10);
   $('#duos').innerHTML = pairs.length
@@ -398,6 +440,7 @@ function openPlayer(key) {
 
   $('#fiche-body').innerHTML = `
     <header class="fiche-head">
+      ${art(r.main, 'splash')}
       <div>
         <h2>${esc(name)}<small>#${esc(tag)}</small></h2>
         <p>${rank(r.current)}</p>
@@ -444,6 +487,7 @@ function render() {
     `mis à jour à <b>${dateTime.format(data.generatedAt).slice(-5)}</b>`,
   ].filter(Boolean).map((chip) => `<span>${chip}</span>`).join('');
   $('[data-period="0"]').textContent = data.seasonStart ? 'Saison' : 'Tout';
+  renderPodium();
   renderBoard();
   renderHistory();
   renderChampions();
@@ -461,6 +505,7 @@ function route() {
   const period = periods.find((b) => b.dataset.period === q.get('periode')) ?? periods[0];
   for (const b of [...tabs, ...periods]) b.setAttribute('aria-pressed', b === tab || b === period);
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== tab.dataset.tab;
+  $('#podium').hidden = tab !== tabs[0];
 
   const known = (name, ok) => (ok(q.get(name)) ? q.get(name) : '');
   const isPlayer = (key) => state.data.players.some((p) => p.key === key);
