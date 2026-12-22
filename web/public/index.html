@@ -10,6 +10,7 @@
   /* Une scène dans le noir : projecteur rouge à gauche, bleu à droite, l'or pour ce qui se gagne. */
   :root {
     --bg: #02050e; --surface: #060c1b; --raised: #0c152b; --line: #22304d;
+    --stripe: #111d3a; --row-hover: #1b2949; --head: #182546;
     --text: #f2f5fb; --muted: #94a2bd; --gold: #e8b968; --red: #f5483f; --blue: #4a8dff;
     --win: var(--gold); --loss: var(--red);
     --frame: linear-gradient(180deg, var(--gold), #fff);
@@ -79,21 +80,23 @@
   #more { display: block; margin: 18px auto 0; }
 
   /* Tableaux */
-  .scroll { overflow-x: auto; background: rgb(6 12 27 / .88); padding: 0 8px; }
+  .scroll { overflow-x: auto; background: rgb(6 12 27 / .88); }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
   th, td { padding: 10px; text-align: center; }
+  :is(th, td):first-child { padding-left: 16px; } :is(th, td):last-child { padding-right: 16px; }
+  /* Une ligne sur deux est teintée : l'œil suit la ligne sans qu'il faille de traits. */
+  thead { background: var(--head); }
+  tbody tr:nth-child(even) { background: var(--stripe); }
   th { font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--line); }
   th button { padding: 6px 0; font-weight: inherit; }
   th button:hover, th button.on { color: var(--gold); }
-  tbody tr + tr td { border-top: 1px solid var(--line); }
   tbody th { border-bottom: 0; }
-  tbody tr + tr th { border-top: 1px solid var(--line); }
-  tbody tr + tr:not(.first) td:first-child:empty { border-top-color: transparent; }
+  tbody tr + .first td { border-top: 2px solid var(--line); }
   .left { text-align: left; }
   .empty { padding: 40px 16px; color: var(--muted); text-align: center; caption-side: bottom; }
 
   #board tbody tr { cursor: pointer; }
-  #board tbody tr:hover { background: var(--raised); }
+  #board tbody tr:hover { background: var(--row-hover); }
   #board td { padding-block: 13px; }
   #board .c-player { min-width: 190px; white-space: normal; overflow-wrap: anywhere; }
   #board tr.dim td:not(.c-pos, .c-player, .c-ladder) { opacity: .5; }
@@ -186,7 +189,7 @@
   .curve dt { color: var(--muted); font-size: 13px; font-weight: 600; } .curve dd { margin: 0; }
 
   /* Duel : bleu contre rouge */
-  #duel-table { table-layout: fixed; }
+  #duel-table { table-layout: fixed; } #duel-table thead { background: none; }
   #duel-table thead th { padding: 16px 10px; border-bottom: 3px solid var(--blue); background: linear-gradient(transparent, rgb(74 141 255 / .2)); }
   #duel-table thead th:last-child { border-color: var(--red); background: linear-gradient(transparent, rgb(245 72 63 / .2)); }
   #duel-table thead th:first-child { width: 22%; border-color: var(--line); background: none; }
@@ -203,14 +206,13 @@
 
     /* Le classement passe en fiches : tout tient sans défilement horizontal. */
     #board, #board thead, #board tbody { display: block; white-space: normal; }
-    #board thead tr { display: flex; justify-content: space-between; border-bottom: 2px solid var(--line); }
+    #board thead tr { display: flex; justify-content: space-between; padding: 0 10px; border-bottom: 2px solid var(--line); }
     #board thead th { border: 0; padding: 6px 2px; } #board thead th:not(:has(button)) { display: none; }
     #board th button { min-height: 32px; }
-    #board tbody tr { display: grid; grid-template: "pos player player lp" "pos ladder games winrate" "pos last last last" / 26px 1fr auto auto; align-items: center; gap: 7px 12px; padding: 14px 0; }
-    #board tbody tr + tr { border-top: 1px solid var(--line); }
+    #board tbody tr { display: grid; grid-template: "pos player player lp" "pos ladder games winrate" "pos last last last" / 24px 1fr auto auto; align-items: center; gap: 7px 8px; padding: 14px 10px; }
     #board td { padding: 0; border: 0; text-align: left; }
     .c-pos { grid-area: pos; width: auto; align-self: start; line-height: 36px; } .c-player { grid-area: player; min-width: 0; overflow-wrap: anywhere; } .c-ladder { grid-area: ladder; font-size: 14px; }
-    .c-lp { grid-area: lp; } .c-games { grid-area: games; font-size: 14px; } .c-winrate { grid-area: winrate; font-size: 14px; } .c-last { grid-area: last; }
+    .c-lp { grid-area: lp; } .c-games { grid-area: games; font-size: 14px; white-space: nowrap; } .c-winrate { grid-area: winrate; font-size: 14px; } .c-last { grid-area: last; }
     #board .champ { width: 36px; height: 36px; } #board .crest { width: 34px; } #board .bar { display: none; } #board .rank { gap: 6px; }
     .last { justify-content: start; } .last span { flex: 0 1 29px; min-width: 0; }
   }
