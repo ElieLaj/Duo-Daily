@@ -39,6 +39,18 @@ export function ladderPoints(entry) {
 }
 
 /**
+ * Inverse de ladderPoints : le rang qui correspond a une position. Au-dessus de
+ * Diamant, tout est rendu en Maitre : les seuils GM et Challenger changent
+ * chaque jour et ne se deduisent pas des LP.
+ */
+export function entryAt(points) {
+  if (points >= APEX_BASE) return { tier: 'MASTER', rank: 'I', leaguePoints: points - APEX_BASE };
+  const p = Math.max(0, points);
+  const rank = Object.keys(DIVISIONS)[Math.floor((p % 400) / 100)];
+  return { tier: TIERS[Math.floor(p / 400)], rank, leaguePoints: p % 100 };
+}
+
+/**
  * LP manquants avant le rang suivant (Émeraude III 30 LP → 270 LP pour
  * Diamant). null au-dessus de Diamant : les LP n'y ont plus de plafond.
  */

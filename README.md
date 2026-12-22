@@ -249,7 +249,7 @@ Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répond
 
 ### Site de classement
 
-`web/server.js` sert un classement public (rangs, winrate, historique filtrable, champions, duel entre deux joueurs, records, fiche par joueur) dont chaque vue se partage par son URL, à partir de `data/history.sqlite`, ouvert en lecture seule. C'est un conteneur séparé du bot, qui ne voit ni `.env` ni aucun secret :
+`web/server.js` sert un classement public (rangs, winrate, historique filtrable, champions, duel entre deux joueurs, records, page par joueur) dont chaque vue se partage par son URL, à partir de `data/history.sqlite`, ouvert en lecture seule. C'est un conteneur séparé du bot, qui ne voit ni `.env` ni aucun secret :
 
 ```sh
 cd ~/bot-elo && docker run -d --name bot-elo-web --restart unless-stopped --user 1000:1000 \

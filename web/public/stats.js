@@ -97,3 +97,31 @@ export function duos(matches) {
   }
   return [...pairs.values()].sort((a, b) => b.games - a.games || b.wins - a.wins);
 }
+
+/**
+ * Tracé SVG lissé passant par tous les points, triés par x. L'interpolation est
+ * monotone : la courbe ne dépasse jamais un point, donc n'invente aucun pic.
+ */
+export function smoothPath(points) {
+  const p = [];
+  for (const point of points) {
+    if (p.length && point[0] <= p.at(-1)[0]) p.pop();
+    p.push(point);
+  }
+  const h = p.slice(1).map((b, i) => b[0] - p[i][0]);
+  const s = p.slice(1).map((b, i) => (b[1] - p[i][1]) / h[i]);
+  const slope = p.map((_, i) => {
+    if (i === 0 || i === p.length - 1) return s[Math.max(0, i - 1)] ?? 0;
+    const [a, b] = [s[i - 1], s[i]];
+    if (a * b <= 0) return 0;
+    const mean = Math.abs(a * h[i] + b * h[i - 1]) / (h[i - 1] + h[i]);
+    return Math.sign(a) * Math.min(Math.abs(a), Math.abs(b), mean / 2) * 2;
+  });
+  const n = (v) => +v.toFixed(2);
+  return p.map(([x, y], i) => {
+    if (!i) return `M${n(x)},${n(y)}`;
+    const d = h[i - 1] / 3;
+    const [x0, y0] = p[i - 1];
+    return `C${n(x0 + d)},${n(y0 + slope[i - 1] * d)} ${n(x - d)},${n(y - slope[i] * d)} ${n(x)},${n(y)}`;
+  }).join('');
+}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { breakdown, duos, summarize } from '../web/public/stats.js';
+import { entryAt, ladderPoints } from '../src/rank.js';
+import { breakdown, duos, smoothPath, summarize } from '../web/public/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -44,4 +45,22 @@ test('duos : une partie partagée ne compte qu\'une fois', () => {
     game(1, { p: 'A#1', id: 'm3' }),
   ]);
   assert.deepEqual(pairs, [{ players: ['A#1', 'B#2'], games: 2, wins: 1 }]);
+});
+
+test('entryAt : inverse de ladderPoints sur toute l\'échelle', () => {
+  for (let l = 0; l <= 3600; l += 25) assert.equal(ladderPoints(entryAt(l)), l);
+  assert.deepEqual(entryAt(2480), { tier: 'DIAMOND', rank: 'IV', leaguePoints: 80 });
+});
+
+test('smoothPath : passe par les points sans les dépasser', () => {
+  const points = [[0, 50], [10, 40], [12, 0], [40, 0], [41, 90], [80, 60], [100, 61]];
+  const path = smoothPath([...points.slice(0, 2), [10, 40], ...points.slice(2)]); // un instant en double
+  const numbers = path.match(/-?[\d.]+/g).map(Number);
+  assert.deepEqual(numbers.slice(0, 2), points[0]);
+  points.slice(1).forEach(([x, y], i) => {
+    const [, y1, , y2, xEnd, yEnd] = numbers.slice(2 + i * 6, 8 + i * 6);
+    assert.deepEqual([xEnd, yEnd], [x, y]);
+    // Les points de contrôle entre les deux bouts : la courbe y reste aussi.
+    for (const c of [y1, y2]) assert.ok(c >= Math.min(points[i][1], y) - 0.01 && c <= Math.max(points[i][1], y) + 0.01);
+  });
 });

@@ -1,5 +1,5 @@
-import { divisionIndex, lpToNextTier, rankLabel, tierColor } from './rank.js';
-import { breakdown, duos, groupBy, summarize } from './stats.js';
+import { divisionIndex, entryAt, lpToNextTier, rankLabel, tierColor } from './rank.js';
+import { breakdown, duos, groupBy, smoothPath, summarize } from './stats.js';
 
 // En dessous, un ratio ne veut rien dire : 2 victoires sur 2 ne font pas un
 // joueur à 100 % de winrate. Ces joueurs passent sous les autres au tri.
@@ -10,6 +10,7 @@ const OPGG = 'https://op.gg/fr/lol/summoners/euw/';
 const POSTES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
 const MOMENTS = ['Nuit (0 h – 6 h)', 'Matin (6 h – 12 h)', 'Après-midi (12 h – 18 h)', 'Soir (18 h – 0 h)'];
 
+const TITLE = document.title;
 const state = { data: null, period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [], filters: {}, duel: [] };
 // Séries affichées par courbe, pour l'infobulle au survol.
 const curves = {};
@@ -25,9 +26,11 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const dateTime = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 const dateOnly = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' });
 const parisHour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' });
-const hex = (entry) => `#${tierColor(entry).toString(16).padStart(6, '0')}`;
+// Éclaircie : les paliers sombres (Fer, Bronze) se perdraient sur le fond nuit.
+// Le Platine tire vers le bleu : celui des encarts Discord se confond ici avec l'Émeraude.
+const tint = (entry) => (entry?.tier === 'PLATINUM' ? '#5cc3dc' : `color-mix(in srgb, #${tierColor(entry).toString(16).padStart(6, '0')} 78%, white)`);
 
-// L'état de navigation vit dans l'URL : une fiche ou un duel se partage par
+// L'état de navigation vit dans l'URL : la page d'un joueur ou un duel se partage par
 // simple copier-coller, et le bouton Précédent fonctionne.
 const params = () => new URLSearchParams(location.hash.slice(1));
 
@@ -37,10 +40,14 @@ function link(changes) {
   return `#${q}`;
 }
 
-function go(changes) {
-  history.pushState(null, '', link(changes));
+function go(hash) {
+  history.pushState(null, '', hash);
   route();
 }
+
+// La page d'un joueur ne garde de l'URL que la période.
+const toPlayer = (key) => link({ joueur: key, vue: '', fj: '', fc: '', fr: '', a: '', b: '' });
+const playerHref = (key) => esc(toPlayer(key));
 
 function riotId(key) {
   const cut = key.lastIndexOf('#');
@@ -73,7 +80,7 @@ const WINGS = ['M13 17 4 12l2 5 7 5z', 'M12 13 2 6l2 5 8 5z', 'M12 9 2 0l1 5 9 6
 function crest(entry) {
   const pairs = Math.min(3, 1 + Math.floor(divisionIndex(entry) / 12));
   const wings = WINGS.slice(0, pairs).map((d) => `<path d="${d}"/>`).join('');
-  return `<svg class="crest" viewBox="0 0 32 24" aria-hidden="true" style="fill:color-mix(in srgb, ${hex(entry)} 78%, white)">${wings}<g transform="matrix(-1 0 0 1 32 0)">${wings}</g><path fill="#fff" d="m16 5 3.5 8-3.5 10-3.5-10z"/></svg>`;
+  return `<svg class="crest" viewBox="0 0 32 24" aria-hidden="true" style="fill:${tint(entry)}">${wings}<g transform="matrix(-1 0 0 1 32 0)">${wings}</g><path fill="#fff" d="m16 5 3.5 8-3.5 10-3.5-10z"/></svg>`;
 }
 
 function rank(entry) {
@@ -129,13 +136,13 @@ const COLUMNS = [
 function renderPodium() {
   const top = state.rows.filter((r) => r.current).sort((a, b) => b.ladder - a.ladder).slice(0, 3);
   $('#podium').innerHTML = top.map((r, i) => `
-    <button class="step" data-p="${esc(r.key)}">
+    <a class="step" href="${playerHref(r.key)}">
       ${art(r.main)}
       <span class="step-pos">${i + 1}</span>
       <span class="step-name">${playerName(r.key)}</span>
       ${rank(r.current)}
       <small>${r.games ? `${pct(r.winrate)} de victoires en ${r.games} partie${r.games > 1 ? 's' : ''}` : 'Aucune partie sur la période'}</small>
-    </button>`).join('');
+    </a>`).join('');
 }
 
 /** Les dix dernières parties, de la plus ancienne à la plus récente. */
@@ -163,7 +170,7 @@ function renderBoard() {
   const body = rows.map((r, i) => `
     <tr data-p="${esc(r.key)}" class="${bucket(r) ? 'dim' : ''}">
       <td class="c-pos">${i + 1}</td>
-      <td class="left c-player"><button class="player">${r.main ? champ(r.main) : '<span class="champ"></span>'}<span>${playerName(r.key)}</span></button></td>
+      <td class="left c-player"><a class="player" href="${playerHref(r.key)}">${r.main ? champ(r.main) : '<span class="champ"></span>'}<span>${playerName(r.key)}</span></a></td>
       <td class="left c-ladder">${rank(r.current)}</td>
       <td class="c-lp ${tone(r.lp)}">${r.games ? signed(r.lp) : '–'}</td>
       <td class="c-games">${r.games}<small> ${r.wins}V ${r.losses}D</small></td>
@@ -183,7 +190,7 @@ function gameRow(g, withPlayer) {
   return `
     <tr>
       <td class="muted">${dateTime.format(g.t)}</td>
-      ${withPlayer ? `<td class="left"><button class="player" data-p="${esc(g.p)}"><span>${playerName(g.p)}</span></button></td>` : ''}
+      ${withPlayer ? `<td class="left"><a class="player" href="${playerHref(g.p)}"><span>${playerName(g.p)}</span></a></td>` : ''}
       <td class="left">${champ(g.c, true)}</td>
       <td><span class="result ${g.w ? 'win' : 'loss'}">${g.w ? 'Victoire' : 'Défaite'}</span></td>
       <td>${g.k}/${g.d}/${g.a}</td>
@@ -249,7 +256,7 @@ function renderChampions() {
           <td>${winrate(c)}</td>
           <td>${fr(c.kda, 2)}</td>
           <td class="opt">${fr(c.mvp)}</td>
-          <td class="left"><button class="player" data-p="${esc(main.key)}"><span>${playerName(main.key)}</span></button><small> ${main.games} partie${main.games > 1 ? 's' : ''}, ${pct(main.winrate)}</small></td>
+          <td class="left"><a class="player" href="${playerHref(main.key)}"><span>${playerName(main.key)}</span></a><small> ${main.games} partie${main.games > 1 ? 's' : ''}, ${pct(main.winrate)}</small></td>
         </tr>`;
     }).join('')}</tbody>`
     : '<caption class="empty">Aucune partie sur cette période.</caption>';
@@ -282,7 +289,7 @@ function renderDuel() {
   const fair = Math.min(a.games, b.games) >= MIN_GAMES;
   const cell = (show, r, wins) => `<td class="${wins ? 'best' : ''}">${show(r)}${wins ? '<span class="sr"> (meilleur)</span>' : ''}</td>`;
   $('#duel-table').innerHTML = `
-    <thead><tr><th class="left"></th>${[a, b].map((r, i) => `<th><button class="player" data-p="${esc(r.key)}">${r.main ? champ(r.main) : ''}<span>${playerName(r.key)}</span></button></th>`).join('')}</tr></thead>
+    <thead><tr><th class="left"></th>${[a, b].map((r, i) => `<th><a class="player" href="${playerHref(r.key)}">${r.main ? champ(r.main) : ''}<span>${playerName(r.key)}</span></a></th>`).join('')}</tr></thead>
     <tbody>${lines.map(([label, value, show, way, ratio]) => {
       const [x, y] = [value(a), value(b)];
       const gap = way && x != null && y != null && (!ratio || fair) ? way * (x - y) : 0;
@@ -313,13 +320,13 @@ function renderRecords() {
   ];
 
   const card = (title, key, value, detail, champion) => `
-      <button class="card" data-p="${esc(key)}">
+      <a class="card" href="${playerHref(key)}">
         ${art(champion)}
         <span class="card-title">${title}</span>
         <span class="card-value">${value}</span>
         <span class="card-player">${playerName(key)}</span>
         <span class="muted">${detail}</span>
-      </button>`;
+      </a>`;
 
   const top = (key) => best(state.games.filter((g) => g[key] != null), (g) => g[key]);
   $('#game-cards').innerHTML = [
@@ -342,7 +349,7 @@ function renderRecords() {
   $('#duos').innerHTML = pairs.length
     ? `<thead><tr><th class="left">Duo</th><th>Parties</th><th>Bilan</th><th>Winrate</th></tr></thead><tbody>${pairs.map((d) => `
         <tr>
-          <td class="left duo">${d.players.map((key) => `<button class="player" data-p="${esc(key)}"><span>${playerName(key)}</span></button>`).join('<span class="muted">+</span>')}</td>
+          <td class="left duo">${d.players.map((key) => `<a class="player" href="${playerHref(key)}"><span>${playerName(key)}</span></a>`).join('<span class="muted">+</span>')}</td>
           <td>${d.games}</td>
           <td>${d.wins}V ${d.games - d.wins}D</td>
           <td>${winrate({ games: d.games, winrate: d.wins / d.games })}</td>
@@ -350,8 +357,13 @@ function renderRecords() {
     : '<caption class="empty">Aucun duo avec au moins 3 parties sur cette période.</caption>';
 }
 
+const SERIES = ['var(--blue)', 'var(--red)'];
+
 /**
  * Courbe du rang, un point par changement de position relevé par le bot.
+ * Seul, un joueur prend la couleur des paliers qu'il traverse ; à deux, chacun
+ * garde la sienne, sinon on ne saurait plus qui est qui. Seul, on avance d'un
+ * relevé à l'autre, sans étirer les pauses ; à deux, il faut un temps commun.
  * @param rows un joueur (fiche) ou deux (duel), sur la même échelle.
  */
 function curve(id, rows) {
@@ -361,42 +373,93 @@ function curve(id, rows) {
   delete curves[id];
   if (!series.length) return '';
   const W = 640;
-  const H = 150;
-  const pad = 6;
-  const all = series.flatMap((s) => s.points);
+  const H = 200;
+  const duel = rows.length > 1;
   const t0 = Math.min(...series.map((s) => s.points[0].t));
   const t1 = Math.max(...series.map((s) => s.points.at(-1).t));
+  for (const s of series) s.points = s.points.map((p, n, { length }) => ({ ...p, x: duel ? (p.t - t0) / (t1 - t0 || 1) : n / (length - 1) }));
+  const all = series.flatMap((s) => s.points);
   const low = all.reduce((a, b) => (b.l < a.l ? b : a));
   const high = all.reduce((a, b) => (b.l > a.l ? b : a));
-  const x = (t) => pad + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * pad);
-  const y = (l) => H - pad - ((l - low.l) / (high.l - low.l || 1)) * (H - 2 * pad);
-  curves[id] = { series, t0, t1, pad: pad / W };
+
+  const margin = Math.max(15, (high.l - low.l) * 0.08);
+  let [lo, hi] = [low.l - margin, high.l + margin];
+  // Moins de deux divisions à l'écran : on cadre sur des divisions entières.
+  if (hi - lo < 200) [lo, hi] = [Math.floor(lo / 100) * 100, Math.ceil(hi / 100) * 100];
+  // Une ligne par palier si l'écart le permet, sinon toutes les deux divisions, ou chacune.
+  const step = [400, 200].find((s) => Math.floor(hi / s) - Math.ceil(lo / s) >= 2) ?? 100;
+  const ticks = [];
+  for (let l = Math.max(0, Math.ceil(lo / step) * step); l <= hi; l += step) ticks.push(l);
+
+  // Hauteur de 0 à 1 dans le cadre, depuis le haut, comme `x` depuis la gauche.
+  const y = (l) => (hi - l) / (hi - lo);
+  curves[id] = { series, y };
+
+  const tickLabel = (l) => {
+    const entry = entryAt(l);
+    if (l > MASTER) return `${l - MASTER} LP`;
+    return l % 400 ? entry.rank : `<span class="tier">${rankLabel({ ...entry, rank: '' })}</span>`;
+  };
+  const stop = (offset, color, opacity) => `<stop offset="${offset.toFixed(4)}" style="stop-color:${color};stop-opacity:${opacity.toFixed(3)}"/>`;
+  // Dégradé vertical : une bande nette par palier, ou la couleur du joueur en duel.
+  const stops = (s, opacity) => {
+    if (duel) return stop(0, SERIES[s.i], opacity(0)) + stop(1, SERIES[s.i], opacity(1));
+    const edges = [hi, ...[...Array(8).keys()].map((n) => n * 400).filter((l) => l > lo && l < hi).reverse(), lo];
+    return edges.slice(1).map((bottom, n) => {
+      const color = tint(entryAt((edges[n] + bottom) / 2));
+      return stop(y(edges[n]), color, opacity(y(edges[n]))) + stop(y(bottom), color, opacity(y(bottom)));
+    }).join('');
+  };
+  const gradient = (name, content) => `<linearGradient id="${id}-${name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">${content}</linearGradient>`;
+  const paths = series.map((s) => ({
+    ...s,
+    d: smoothPath(s.points.flatMap((p, n) => {
+      const before = s.points[n - 1];
+      const here = [p.x * W, y(p.l) * H];
+      // Après une pause, le rang n'a pas glissé : il a tenu, puis changé d'un coup.
+      return duel && before && p.x - before.x > 0.01 ? [[here[0] - 2, y(before.l) * H], here] : [here];
+    })),
+  }));
+
+  const dateAt = (f) => (duel ? t0 + f * (t1 - t0) : all[Math.round(f * (all.length - 1))].t);
+  const times = [0, 1 / 3, 2 / 3, 1].map((f) => [f, dateTime.format(dateAt(f))]);
+  const short = t1 - t0 < 4 * 864e5;
   return `
     <figure class="curve" data-curve="${id}">
-      ${rows.length > 1 ? `<p class="legend">${series.map((s) => `<span><i class="key s${s.i}"></i>${playerName(s.key)}</span>`).join('')}</p>` : ''}
-      <figcaption><span>${position(high)}</span><span class="muted">plus haut</span></figcaption>
-      <div class="plot">
-        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution du rang, de ${position(low)} à ${position(high)}">
-          ${series.map((s) => `<polyline class="s${s.i}" points="${s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.l).toFixed(1)}`).join(' ')}" />`).join('')}
-        </svg>
-        <i class="cross" hidden></i><div class="tip" hidden></div>
+      <figcaption>Évolution du rang</figcaption>
+      <div class="chart">
+        <div class="ticks${step === 400 ? ' names' : ''}${ticks.at(-1) > MASTER ? ' lp' : ''}" aria-hidden="true">${ticks.map((l) => `<span style="top:${(y(l) * 100).toFixed(2)}%">${crest(entryAt(l))}${tickLabel(l)}</span>`).join('')}</div>
+        <div class="plot">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution du rang, de ${position(low)} à ${position(high)}">
+            <defs>${series.map((s) => gradient(`line${s.i}`, stops(s, () => 1)) + gradient(`area${s.i}`, stops(s, (f) => (duel ? 0.2 : 0.32) * (1 - f)))).join('')}</defs>
+            <g class="grid">${ticks.map((l) => `<path d="M0,${(y(l) * H).toFixed(1)}H${W}"/>`).join('')}${times.map(([f]) => `<path class="time" d="M${(f * W).toFixed(1)},0V${H}"/>`).join('')}</g>
+            ${paths.map((s) => `<path fill="url(#${id}-area${s.i})" d="${s.d}V${H}H${(s.points[0].x * W).toFixed(2)}Z"/>`).join('')}
+            ${paths.map((s) => `<path class="line" stroke="url(#${id}-line${s.i})" d="${s.d}"/>`).join('')}
+          </svg>
+          ${series.map((s) => dot(s, s.points.at(-1), y, duel)).join('')}
+          <i class="cross" hidden></i><div class="tip" hidden></div>
+        </div>
+        <div class="times" aria-hidden="true">${times.map(([, label]) => `<span>${short ? label : label.slice(0, 5)}</span>`).join('')}</div>
       </div>
-      <figcaption><span>${position(low)}</span><span class="muted">${dateOnly.format(t0)} → ${dateOnly.format(t1)}</span></figcaption>
+      ${duel ? `<p class="legend">${series.map((s) => `<span><i class="key s${s.i}"></i>${playerName(s.key)}</span>`).join('')}</p>` : `<dl><div><dt>Pic</dt><dd>${rank(high)}</dd></div><div><dt>Plus bas</dt><dd>${rank(low)}</dd></div></dl>`}
     </figure>`;
 }
 
+const MASTER = 2800;
 const position = (s) => `${esc(rankLabel(s))} ${s.leaguePoints} LP`;
+const dot = (s, p, y, duel) => `<i class="dot" style="left:${p.x * 100}%;top:${y(p.l) * 100}%;background:${duel ? SERIES[s.i] : tint(p)}"></i>`;
 
-/** Infobulle de la courbe : le rang de chacun à la date survolée. */
+/** Infobulle de la courbe : le rang de chacun au relevé le plus proche du curseur. */
 function hoverCurve(event) {
   const plot = event.target.closest?.('.plot');
+  const data = curves[plot?.closest('.curve').dataset.curve];
   for (const el of document.querySelectorAll('.cross, .tip')) if (el.parentNode !== plot) el.hidden = true;
-  const data = curves[plot?.parentNode.dataset.curve];
+  // Hors de la courbe, les pastilles reviennent sur le dernier relevé.
+  for (const other of document.querySelectorAll('.plot')) if (other !== plot) moveDots(other, curves[other.closest('.curve').dataset.curve], Infinity);
   if (!data) return;
   const box = plot.getBoundingClientRect();
-  const at = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-  const ratio = Math.min(1, Math.max(0, (at - data.pad) / (1 - 2 * data.pad)));
-  const t = data.t0 + ratio * (data.t1 - data.t0);
+  const wanted = (event.clientX - box.left) / box.width;
+  const { t, x: at } = data.series.flatMap((s) => s.points).reduce((a, b) => (Math.abs(b.x - wanted) < Math.abs(a.x - wanted) ? b : a));
   const [cross, tip] = plot.querySelectorAll('.cross, .tip');
   cross.style.left = `${at * 100}%`;
   tip.style.left = `${at * 100}%`;
@@ -404,9 +467,22 @@ function hoverCurve(event) {
   tip.innerHTML = `<span class="muted">${dateTime.format(t)}</span>${data.series.map((s) => {
     // Le rang tient jusqu'au relevé suivant : c'est le dernier connu qui compte.
     const known = s.points.findLast((p) => p.t <= t);
-    return `<span><i class="key s${s.i}"></i>${known ? position(known) : '–'}</span>`;
+    const mark = data.series.length > 1 ? `<i class="key s${s.i}"></i>` : '';
+    return `<span>${mark}${known ? rank(known) : '–'}</span>`;
   }).join('')}`;
+  moveDots(plot, data, t);
   cross.hidden = tip.hidden = false;
+}
+
+function moveDots(plot, data, t) {
+  if (!data || plot.at === t) return;
+  plot.at = t;
+  plot.querySelectorAll('.dot').forEach((el, n) => {
+    const s = data.series[n];
+    const known = s.points.findLast((p) => p.t <= t);
+    el.hidden = !known;
+    if (known) el.outerHTML = dot(s, known, data.y, plot.closest('.curve').querySelector('.legend'));
+  });
 }
 
 /** Bilans par poste, seul ou en duo, et par moment de la journée. */
@@ -421,9 +497,8 @@ function habits(games) {
     <tr${i ? '' : ' class="first"'}><td class="left muted">${i ? '' : title}</td><td class="left">${s.key}</td><td>${s.games}</td><td>${winrate(s)}</td><td>${fr(s.kda, 2)}</td></tr>`).join('')).join('');
 }
 
-function openPlayer(key) {
-  const r = state.rows.find((row) => row.key === key);
-  if (!r) return;
+function renderPlayer(r) {
+  const { key } = r;
   const [name, tag] = riotId(key);
   const next = lpToNextTier(r.current);
   const rival = state.rows.find((row) => row !== r);
@@ -438,7 +513,7 @@ function openPlayer(key) {
     ['Temps de jeu', `${Math.round(r.seconds / 3600)} h`, ''],
   ];
 
-  $('#fiche-body').innerHTML = `
+  $('#joueur').innerHTML = `
     <header class="fiche-head">
       ${art(r.main, 'splash')}
       <div>
@@ -454,25 +529,28 @@ function openPlayer(key) {
       </div>
     </header>
     <div class="tiles">${tiles.map(([label, value, detail]) => `<div><span class="card-title">${label}</span><b>${value}</b><span class="muted">${detail}</span></div>`).join('')}</div>
-    ${curve('fiche', [r])}
-    ${r.champions.length ? `
-      <h3>Champions</h3>
-      <div class="scroll"><table>
-        <thead><tr><th class="left">Champion</th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
-        <tbody>${r.champions.slice(0, 8).map((c) => `
-          <tr><td class="left">${champ(c.id, true)}</td><td>${c.games}</td><td>${winrate({ games: c.games, winrate: c.wins / c.games })}</td><td>${fr(c.kda, 2)}</td></tr>`).join('')}
-        </tbody>
-      </table></div>
-      <h3>Habitudes</h3>
-      <div class="scroll"><table>
-        <thead><tr><th class="left"></th><th class="left"></th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
-        <tbody>${habits(r.list)}</tbody>
-      </table></div>
-      <h3>Dernières parties</h3>
-      <div class="scroll"><table>${gameHead(false)}<tbody>${r.list.slice(-15).reverse().map((g) => gameRow(g, false)).join('')}</tbody></table></div>` : ''}`;
-  const dialog = $('#fiche');
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
+    <div class="fiche-grid">
+      <div>
+        ${curve('fiche', [r])}
+        ${r.games ? `
+        <h3>Dernières parties</h3>
+        <div class="scroll"><table>${gameHead(false)}<tbody>${r.list.slice(-15).reverse().map((g) => gameRow(g, false)).join('')}</tbody></table></div>` : '<p class="empty">Aucune partie sur cette période.</p>'}
+      </div>
+      ${r.games ? `<div>
+        <h3>Champions</h3>
+        <div class="scroll"><table>
+          <thead><tr><th class="left">Champion</th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
+          <tbody>${r.champions.slice(0, 8).map((c) => `
+            <tr><td class="left">${champ(c.id, true)}</td><td>${c.games}</td><td>${winrate({ games: c.games, winrate: c.wins / c.games })}</td><td>${fr(c.kda, 2)}</td></tr>`).join('')}
+          </tbody>
+        </table></div>
+        <h3>Habitudes</h3>
+        <div class="scroll"><table>
+          <thead><tr><th class="left"></th><th class="left"></th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
+          <tbody>${habits(r.list)}</tbody>
+        </table></div>
+      </div>` : ''}
+    </div>`;
 }
 
 function render() {
@@ -493,6 +571,15 @@ function render() {
   renderChampions();
   renderDuel();
   renderRecords();
+
+  // Un joueur demandé dans l'URL prend la place de l'onglet.
+  const player = state.rows.find((r) => r.key === params().get('joueur'));
+  const view = player ? 'joueur' : state.tab;
+  if (player) renderPlayer(player);
+  for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view;
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === view);
+  $('#podium').hidden = view !== 'classement';
+  document.title = player ? `${riotId(player.key)[0]} – Duo Daily` : TITLE;
 }
 
 /** Applique l'URL à la page. Tout y est modifiable à la main : rien n'est cru sur parole. */
@@ -503,9 +590,8 @@ function route() {
   const tab = tabs.find((b) => b.dataset.tab === q.get('vue')) ?? tabs[0];
   const periods = [...document.querySelectorAll('[data-period]')];
   const period = periods.find((b) => b.dataset.period === q.get('periode')) ?? periods[0];
-  for (const b of [...tabs, ...periods]) b.setAttribute('aria-pressed', b === tab || b === period);
-  for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== tab.dataset.tab;
-  $('#podium').hidden = tab !== tabs[0];
+  for (const b of periods) b.setAttribute('aria-pressed', b === period);
+  state.tab = tab.dataset.tab;
 
   const known = (name, ok) => (ok(q.get(name)) ? q.get(name) : '');
   const isPlayer = (key) => state.data.players.some((p) => p.key === key);
@@ -518,9 +604,6 @@ function route() {
   };
   state.duel = [q.get('a'), q.get('b')];
   render();
-
-  if (state.rows.some((r) => r.key === q.get('joueur'))) openPlayer(q.get('joueur'));
-  else $('#fiche').close();
 }
 
 async function load() {
@@ -529,7 +612,7 @@ async function load() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const first = !state.data;
     state.data = await res.json();
-    // Au rafraîchissement, la fiche ouverte et la pagination ne bougent pas.
+    // Au rafraîchissement, la pagination ne bouge pas.
     if (first) route();
     else render();
   } catch {
@@ -538,14 +621,20 @@ async function load() {
 }
 
 document.addEventListener('click', (event) => {
-  const el = event.target.closest('[data-tab],[data-period],[data-sort],[data-more],[data-copy],[data-p]');
+  const el = event.target.closest('a[href^="#"],[data-tab],[data-period],[data-sort],[data-more],[data-copy],[data-p]');
   if (!el || !state.data) return;
   const { tab, period, sort, p } = el.dataset;
 
-  if (tab) {
-    go({ vue: tab === 'classement' ? '' : tab });
+  if (el.matches('a')) {
+    // Ctrl, Maj ou molette : le navigateur ouvre l'onglet lui-même.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    go(el.getAttribute('href'));
+    scrollTo(0, 0);
+  } else if (tab) {
+    go(link({ vue: tab === 'classement' ? '' : tab, joueur: '' }));
   } else if (period !== undefined) {
-    go({ periode: period === '0' ? '' : period });
+    go(link({ periode: period === '0' ? '' : period }));
   } else if (sort) {
     state.dir = state.sort === sort ? -state.dir : -1;
     state.sort = sort;
@@ -557,9 +646,10 @@ document.addEventListener('click', (event) => {
     // Le presse-papiers n'existe qu'en HTTPS : à défaut, le lien s'affiche.
     Promise.resolve(navigator.clipboard?.writeText(location.href) ?? Promise.reject())
       .then(() => { el.textContent = 'Lien copié'; })
-      .catch(() => prompt('Lien de la fiche', location.href));
+      .catch(() => prompt('Lien de la page', location.href));
   } else if (p) {
-    go({ joueur: p });
+    go(toPlayer(p));
+    scrollTo(0, 0);
   }
 });
 
@@ -570,17 +660,13 @@ document.addEventListener('change', (event) => {
   const [a, b] = ['a', 'b'].map((n) => $(`select[name="${n}"]`));
   if (event.target === a || event.target === b) {
     const other = event.target === a ? b : a;
-    return go({ [name]: value, [other.name]: other.value === value ? event.target.before : other.value });
+    return go(link({ [name]: value, [other.name]: other.value === value ? event.target.before : other.value }));
   }
-  go({ [name]: value });
+  go(link({ [name]: value }));
 });
 document.addEventListener('pointermove', hoverCurve);
 document.addEventListener('pointerdown', hoverCurve);
 window.addEventListener('popstate', route);
-// Échap et la croix ferment la fiche : l'URL suit.
-$('#fiche').addEventListener('close', () => {
-  if (params().has('joueur')) go({ joueur: '' });
-});
 
 load();
 setInterval(load, 120_000);
