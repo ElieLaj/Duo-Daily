@@ -173,7 +173,7 @@
   .stats { table-layout: fixed; }
   .stats td:first-child { white-space: normal; }
   .stats th:nth-child(2) { width: 70px; } .stats th:nth-child(3) { width: 158px; } .stats th:nth-child(4) { width: 72px; }
-  .stats .wr { flex-direction: row-reverse; gap: 8px; }
+  .stats .wr { flex-direction: row-reverse; justify-content: space-between; width: 134px; }
   .stats .bar { position: relative; width: 84px; height: 6px; }
   /* Repère des 50 % : au-delà, le joueur gagne plus qu'il ne perd. */
   .stats .bar::after { content: ""; position: absolute; inset: 0 auto 0 calc(50% - 1px); width: 2px; background: var(--bg); }
@@ -255,7 +255,7 @@
     .fiche-head { min-height: 320px; padding: 40px 14px 16px; }
     .tiles { grid-template-columns: 1fr 1fr; padding: 0 4px; }
     .stats th:nth-child(2) { width: 62px; } .stats th:nth-child(3) { width: 78px; } .stats th:nth-child(4) { width: 60px; }
-    .stats .wr { flex-direction: column; align-items: end; gap: 4px; } .stats .bar { width: 56px; }
+    .stats .wr { flex-direction: column; align-items: end; width: auto; } .stats .bar { width: 56px; }
     .games :is(th, td):first-child { padding-left: 10px; white-space: normal; } .games :is(th, td):nth-child(3) { padding-right: 10px; }
     .games small { white-space: nowrap; } .games .champ-cell { gap: 8px; }
     #duel-table { white-space: normal; }
