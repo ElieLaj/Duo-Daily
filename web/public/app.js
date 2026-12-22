@@ -8,7 +8,7 @@ const RATIOS = new Set(['winrate', 'kda', 'mvp']);
 const OPGG = 'https://op.gg/fr/lol/summoners/euw/';
 
 const POSTES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
-const MOMENTS = ['Nuit (0 h – 6 h)', 'Matin (6 h – 12 h)', 'Après-midi (12 h – 18 h)', 'Soir (18 h – 0 h)'];
+const MOMENTS = ['Nuit <small>0 h – 6 h</small>', 'Matin <small>6 h – 12 h</small>', 'Après-midi <small>12 h – 18 h</small>', 'Soir <small>18 h – 0 h</small>'];
 
 const TITLE = document.title;
 const state = { data: null, period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [], filters: {}, duel: [] };
@@ -180,11 +180,11 @@ function renderBoard() {
     : '<caption class="empty">Aucune partie sur cette période. Le classement se remplira dès les premières games.</caption>';
 }
 
-function gameRow(g, withPlayer) {
+function gameRow(g) {
   return `
     <tr>
       <td class="muted">${dateTime.format(g.t)}</td>
-      ${withPlayer ? `<td class="left"><a class="player" href="${playerHref(g.p)}"><span>${playerName(g.p)}</span></a></td>` : ''}
+      <td class="left"><a class="player" href="${playerHref(g.p)}"><span>${playerName(g.p)}</span></a></td>
       <td class="left">${champ(g.c, true)}</td>
       <td><span class="result ${g.w ? 'win' : 'loss'}">${g.w ? 'Victoire' : 'Défaite'}</span></td>
       <td>${g.k}/${g.d}/${g.a}</td>
@@ -195,8 +195,7 @@ function gameRow(g, withPlayer) {
     </tr>`;
 }
 
-const gameHead = (withPlayer) =>
-  `<thead><tr><th>Date</th>${withPlayer ? '<th class="left">Joueur</th>' : ''}<th class="left">Champion</th><th>Résultat</th><th>K/D/A</th><th class="opt">CS</th><th class="opt">Durée</th><th>LP</th><th class="opt">Note</th></tr></thead>`;
+const GAME_HEAD = '<thead><tr><th>Date</th><th class="left">Joueur</th><th class="left">Champion</th><th>Résultat</th><th>K/D/A</th><th class="opt">CS</th><th class="opt">Durée</th><th>LP</th><th class="opt">Note</th></tr></thead>';
 
 /** Remplit une liste sans la reconstruire à l'identique : elle peut être ouverte. */
 function fillSelect(name, options, value) {
@@ -233,7 +232,7 @@ function renderHistory() {
 
   const list = games.slice(-state.shown).reverse();
   $('#feed').innerHTML = list.length
-    ? `${gameHead(true)}<tbody>${list.map((g) => gameRow(g, true)).join('')}</tbody>`
+    ? `${GAME_HEAD}<tbody>${list.map(gameRow).join('')}</tbody>`
     : '<caption class="empty">Aucune partie ne correspond.</caption>';
   $('#more').hidden = games.length <= state.shown;
 }
@@ -479,6 +478,14 @@ function moveDots(plot, data, t) {
   });
 }
 
+/** Un bilan par ligne. Mêmes colonnes d'un tableau à l'autre : ils se lisent d'une traite. */
+const statTable = (title, rows) => `
+  <div class="scroll"><table class="stats">
+    <thead><tr><th class="left">${title}</th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
+    <tbody>${rows.map((s) => `
+      <tr><td class="left">${s.label}</td><td>${s.games}</td><td>${winrate(s)}</td><td>${fr(s.kda, 2)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+
 /** Bilans par poste, seul ou en duo, et par moment de la journée. */
 function habits(games) {
   const groups = [
@@ -487,8 +494,24 @@ function habits(games) {
     ['Équipe', (g) => (g.duo == null ? null : g.duo ? 'En duo' : 'Seul')],
     ['Moment', (g) => MOMENTS[Math.floor(Number(parisHour.format(g.t)) / 6)]],
   ];
-  return groups.map(([title, keyOf]) => breakdown(games, keyOf).map((s, i) => `
-    <tr${i ? '' : ' class="first"'}><td class="left muted">${i ? '' : title}</td><td class="left">${s.key}</td><td>${s.games}</td><td>${winrate(s)}</td><td>${fr(s.kda, 2)}</td></tr>`).join('')).join('');
+  return groups
+    .map(([title, keyOf]) => [title, breakdown(games, keyOf).map((s) => ({ ...s, label: s.key }))])
+    .filter(([, rows]) => rows.length)
+    .map(([title, rows]) => statTable(title, rows)).join('');
+}
+
+/** Une partie sur la page de son joueur : l'essentiel en tête de cellule, le détail dessous. */
+function playerGameRow(g) {
+  const lp = g.lpn === 1 && g.lp != null ? `${signed(g.lp)} LP` : '';
+  return `
+    <tr class="${g.w ? 'won' : 'lost'}">
+      <td class="left"><span class="champ-cell">${champ(g.c)}<span>${esc(state.data.champions[g.c]?.name ?? g.c)}<small>${dateTime.format(g.t)}</small></span></span></td>
+      <td class="left ${g.w ? 'win' : 'loss'}"><b>${g.w ? 'Victoire' : 'Défaite'}</b><small>${lp}</small></td>
+      <td><b>${g.k} / ${g.d} / ${g.a}</b><small>${fr((g.k + g.a) / Math.max(1, g.d), 2)} KDA</small></td>
+      <td class="opt">${g.cs ?? '–'}<small>${g.dur ? `${fr(g.cs / (g.dur / 60))} / min` : ''}</small></td>
+      <td class="opt">${g.dur ? clock(g.dur) : '–'}</td>
+      <td class="opt"><b>${fr(g.mvp)}</b></td>
+    </tr>`;
 }
 
 function renderPlayer(r) {
@@ -528,21 +551,16 @@ function renderPlayer(r) {
         ${curve('fiche', [r])}
         ${r.games ? `
         <h3>Dernières parties</h3>
-        <div class="scroll"><table>${gameHead(false)}<tbody>${r.list.slice(-15).reverse().map((g) => gameRow(g, false)).join('')}</tbody></table></div>` : '<p class="empty">Aucune partie sur cette période.</p>'}
+        <div class="scroll"><table class="games">
+          <thead><tr><th class="left">Champion</th><th class="left">Résultat</th><th>K / D / A</th><th class="opt">CS</th><th class="opt">Durée</th><th class="opt">Note</th></tr></thead>
+          <tbody>${r.list.slice(-15).reverse().map(playerGameRow).join('')}</tbody>
+        </table></div>` : '<p class="empty">Aucune partie sur cette période.</p>'}
       </div>
       ${r.games ? `<div>
         <h3>Champions</h3>
-        <div class="scroll"><table>
-          <thead><tr><th class="left">Champion</th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
-          <tbody>${r.champions.slice(0, 8).map((c) => `
-            <tr><td class="left">${champ(c.id, true)}</td><td>${c.games}</td><td>${winrate({ games: c.games, winrate: c.wins / c.games })}</td><td>${fr(c.kda, 2)}</td></tr>`).join('')}
-          </tbody>
-        </table></div>
+        ${statTable('Champion', r.champions.slice(0, 8).map((c) => ({ ...c, winrate: c.wins / c.games, label: champ(c.id, true) })))}
         <h3>Habitudes</h3>
-        <div class="scroll"><table>
-          <thead><tr><th class="left"></th><th class="left"></th><th>Parties</th><th>Winrate</th><th>KDA</th></tr></thead>
-          <tbody>${habits(r.list)}</tbody>
-        </table></div>
+        ${habits(r.list)}
       </div>` : ''}
     </div>`;
 }
