@@ -258,7 +258,7 @@ cd ~/bot-elo && docker run -d --name bot-elo-web --restart unless-stopped --user
   -v "$PWD/data:/app/data" -w /app node:24-alpine node web/server.js
 ```
 
-Pour ne compter que la nouvelle saison, recrée le conteneur avec `-e SEASON_START=2027-01-08T12:00:00+01:00` (ISO 8601) : parties, rangs et pics antérieurs disparaissent du site, sans rien effacer de la base. Les fichiers de `web/public/` sont relus à chaque requête ; seul un changement de `web/server.js` demande `docker restart bot-elo-web`.
+À partir du 6 janvier 2027 à minuit (Paris), le site bascule seul sur la nouvelle saison : parties, rangs et pics antérieurs n'y apparaissent plus, sans rien effacer de la base. Pour une autre date, change la valeur par défaut de `SEASON_START` dans `web/server.js`. Les fichiers de `web/public/` sont relus à chaque requête ; seul un changement de `web/server.js` demande `docker restart bot-elo-web`.
 
 ## Fonctionnement
 

@@ -20,9 +20,9 @@ const DB_PATH = process.env.HISTORY_PATH || path.join(ROOT, '..', 'data', 'histo
 const PORT = Number(process.env.PORT) || 3013;
 const QUEUE_ID = 420; // SoloQ
 
-// Début de la saison affichée, en ISO 8601 (ex. 2027-01-08T12:00:00+01:00).
-// Vide : tout l'historique.
-const SEASON_START = process.env.SEASON_START ? Date.parse(process.env.SEASON_START) : 0;
+// Début de la saison affichée, en ISO 8601. Avant cette date, tout l'historique
+// reste visible ; dès qu'elle est passée, seule la saison compte.
+const SEASON_START = Date.parse(process.env.SEASON_START || '2027-01-06T00:00:00+01:00');
 if (Number.isNaN(SEASON_START)) throw new Error(`SEASON_START "${process.env.SEASON_START}" invalide (ISO 8601 attendu)`);
 
 // Le bot sonde Riot toutes les 3 minutes : relire la base plus souvent qu'une
@@ -40,6 +40,7 @@ const FILES = {
 };
 
 async function buildPayload() {
+  const since = Date.now() >= SEASON_START ? SEASON_START : 0;
   // Connexion ouverte le temps de la lecture : elle survit ainsi sans état à
   // un redémarrage du bot ou à un remplacement du fichier.
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
@@ -49,12 +50,14 @@ async function buildPayload() {
     matches = db.prepare(`
       SELECT player_key AS p, player_label AS label, match_id AS id, ended_at AS t,
              champion_name AS c, kills AS k, deaths AS d, assists AS a, cs,
-             duration_sec AS dur, win AS w, lp_delta AS lp, lp_delta_games AS lpn,
+             duration_sec AS dur, win AS w, lp_delta_games AS lpn,
+             -- Au-delà de 100 LP par partie, c'est un reset de saison, pas un gain.
+             CASE WHEN ABS(lp_delta) <= 100 * lp_delta_games THEN lp_delta END AS lp,
              mvp_score AS mvp, role, duo_with AS duo
       FROM matches
       WHERE queue_id = ? AND ended_at >= ? AND win IS NOT NULL AND COALESCE(remake, 0) = 0
       ORDER BY ended_at ASC
-    `).all(QUEUE_ID, SEASON_START);
+    `).all(QUEUE_ID, since);
     // Les pics déclarés à la main datent d'avant le suivi : ils n'ont de sens
     // que sans borne de saison.
     samples = db.prepare(`
@@ -63,7 +66,7 @@ async function buildPayload() {
       FROM rank_samples
       WHERE queue_id = ? AND sampled_at >= ? AND (source = 'auto' OR ? = 0)
       ORDER BY sampled_at ASC
-    `).all(QUEUE_ID, SEASON_START, SEASON_START);
+    `).all(QUEUE_ID, since, since);
   } finally {
     db.close();
   }
@@ -80,7 +83,7 @@ async function buildPayload() {
 
   return {
     generatedAt: Date.now(),
-    seasonStart: SEASON_START || null,
+    seasonStart: since || null,
     players: [...labels].map(([key, label]) => ({ key, label })),
     champions,
     matches: matches.map(strip),

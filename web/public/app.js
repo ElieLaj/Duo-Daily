@@ -136,7 +136,7 @@ function gameRow(g, withPlayer) {
       <td>${g.k}/${g.d}/${g.a}</td>
       <td class="opt">${g.cs ?? '–'}<small> ${g.dur ? fr(g.cs / (g.dur / 60)) : '–'}/min</small></td>
       <td class="opt">${g.dur ? clock(g.dur) : '–'}</td>
-      <td class="${g.lpn === 1 ? tone(g.lp) : 'muted'}">${g.lpn === 1 ? `${signed(g.lp)} LP` : '–'}</td>
+      <td class="${g.lpn === 1 && g.lp != null ? tone(g.lp) : 'muted'}">${g.lpn === 1 && g.lp != null ? `${signed(g.lp)} LP` : '–'}</td>
       <td class="opt">${fr(g.mvp)}</td>
     </tr>`;
 }
