@@ -111,7 +111,7 @@
   .champ-cell { display: inline-flex; align-items: center; gap: 10px; }
   .rank { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
   .rank small { white-space: nowrap; }
-  .crest { width: 34px; height: 25px; flex: none; }
+  .crest { width: 42px; aspect-ratio: 86 / 64; flex: none; background: url(/ranks.png) 0 0 / 1000% 100% no-repeat; }
   .wr { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 600; }
   .bar { width: 64px; height: 4px; background: var(--line); overflow: hidden; }
   .bar i { display: block; height: 100%; }
@@ -166,9 +166,9 @@
   .key { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 7px; vertical-align: middle; flex: none; background: var(--blue); }
   .key.s1 { background: var(--red); }
   .chart { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; padding: 20px 24px 14px 16px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .ticks { position: relative; min-width: 94px; }
+  .ticks { position: relative; min-width: 100px; }
   .ticks > span { position: absolute; left: 0; display: flex; align-items: center; gap: 6px; transform: translateY(-50%); white-space: nowrap; }
-  .ticks .crest { width: 26px; height: 20px; }
+  .ticks .crest { width: 32px; }
   .plot { position: relative; height: 230px; touch-action: pan-y; }
   .plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .plot path { vector-effect: non-scaling-stroke; }
@@ -179,7 +179,7 @@
   .dot { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; box-shadow: 0 0 0 2px #0b1122; pointer-events: none; }
   .cross { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(255 255 255 / .35); pointer-events: none; }
   .tip { position: absolute; bottom: calc(100% - 26px); z-index: 1; display: grid; gap: 3px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); white-space: nowrap; pointer-events: none; }
-  .tip .crest { width: 24px; height: 18px; }
+  .tip .crest { width: 30px; }
   .curve dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); }
   .curve dl div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; padding: 10px; }
   .curve dl div + div { border-left: 1px solid var(--line); }
@@ -211,7 +211,7 @@
     #board td { padding: 0; border: 0; text-align: left; }
     .c-pos { grid-area: pos; width: auto; align-self: start; line-height: 36px; } .c-player { grid-area: player; min-width: 0; overflow-wrap: anywhere; } .c-ladder { grid-area: ladder; font-size: 14px; }
     .c-lp { grid-area: lp; } .c-games { grid-area: games; font-size: 14px; } .c-winrate { grid-area: winrate; font-size: 14px; } .c-last { grid-area: last; }
-    #board .champ { width: 36px; height: 36px; } #board .crest { width: 28px; height: 21px; } #board .bar { display: none; } #board .rank { gap: 6px; }
+    #board .champ { width: 36px; height: 36px; } #board .crest { width: 34px; } #board .bar { display: none; } #board .rank { gap: 6px; }
     .last { justify-content: start; } .last span { flex: 0 1 29px; min-width: 0; }
   }
   @media (max-width: 760px) {
@@ -231,8 +231,8 @@
     .filters select { flex: 1 1 40%; min-width: 0; } .filters p { margin: 0; width: 100%; }
 
     .bar { width: 44px; }
-    .chart { gap: 8px; padding: 18px 14px 12px 10px; } .plot { height: 190px; } .curve dl div { flex-direction: column; font-size: 14px; } .curve dl .crest { width: 26px; height: 20px; }
-    .ticks { font-size: 12px; } .names .tier { display: none; } .ticks.names { min-width: 26px; } .ticks.names.lp { min-width: 72px; }
+    .chart { gap: 8px; padding: 18px 14px 12px 10px; } .plot { height: 190px; } .curve dl div { flex-direction: column; font-size: 14px; } .curve dl .crest { width: 34px; }
+    .ticks { font-size: 12px; } .names .tier { display: none; } .ticks.names { min-width: 32px; } .ticks.names.lp { min-width: 78px; }
 
     .fiche-head { min-height: 320px; padding: 40px 14px 16px; }
     .tiles { grid-template-columns: 1fr 1fr; padding: 0 4px; }

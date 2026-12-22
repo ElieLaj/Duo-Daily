@@ -1,4 +1,4 @@
-import { divisionIndex, entryAt, lpToNextTier, rankLabel, tierColor } from './rank.js';
+import { APEX_TIERS, TIERS, entryAt, lpToNextTier, rankLabel, tierColor } from './rank.js';
 import { breakdown, duos, groupBy, smoothPath, summarize } from './stats.js';
 
 // En dessous, un ratio ne veut rien dire : 2 victoires sur 2 ne font pas un
@@ -74,14 +74,8 @@ function art(id, kind = 'loading') {
   return file ? `<img class="art" src="https://ddragon.leagueoflegends.com/cdn/img/champion/${kind}/${file}_0.jpg" alt="" loading="lazy">` : '';
 }
 
-const WINGS = ['M13 17 4 12l2 5 7 5z', 'M12 13 2 6l2 5 8 5z', 'M12 9 2 0l1 5 9 6z'];
-
-/** Écusson aux couleurs du palier, avec une paire d'ailes de plus tous les trois paliers. */
-function crest(entry) {
-  const pairs = Math.min(3, 1 + Math.floor(divisionIndex(entry) / 12));
-  const wings = WINGS.slice(0, pairs).map((d) => `<path d="${d}"/>`).join('');
-  return `<svg class="crest" viewBox="0 0 32 24" aria-hidden="true" style="fill:${tint(entry)}">${wings}<g transform="matrix(-1 0 0 1 32 0)">${wings}</g><path fill="#fff" d="m16 5 3.5 8-3.5 10-3.5-10z"/></svg>`;
-}
+/** Emblème officiel du palier, pris dans ranks.png : les dix côte à côte, du Fer au Challenger. */
+const crest = (entry) => `<i class="crest" aria-hidden="true" style="background-position-x:${([...TIERS, ...APEX_TIERS].indexOf(entry.tier) / 9) * 100}%"></i>`;
 
 function rank(entry) {
   if (!entry) return '<span class="muted">Non classé</span>';
