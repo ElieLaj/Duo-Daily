@@ -6,42 +6,28 @@ import { useSite } from '../useSite.js';
 import Rank from './Rank.vue';
 import Champion from './Champion.vue';
 import PlayerName from './PlayerName.vue';
+import SortHeaders from './SortHeaders.vue';
+import SortSelect from './SortSelect.vue';
 
 const props = defineProps({ rows: Array, daily: Boolean });
-const { route, go, data, playerHref } = useSite();
+const { route, data, playerHref } = useSite();
 const sort = computed(() => props.daily ? 'lp' : route.value.sort);
 const dir = computed(() => props.daily ? -1 : route.value.dir);
 const ordered = computed(() => props.daily ? props.rows : sortedRows(props.rows, sort.value, dir.value));
-function order(key) {
-  go({ tri: key, sens: key === sort.value && dir.value === -1 ? 'asc' : '' });
-}
 function openRow(event) {
   if (!event.target.closest('a') && !window.getSelection()?.toString()) event.currentTarget.querySelector('a').click();
 }
 </script>
 
 <template>
-  <div v-if="!daily" class="mobile-sort">
-    <label for="sort">Trier par</label>
-    <select id="sort" :value="sort" @change="order($event.target.value)">
-      <option v-for="(label, key) in columns" :key="key" :value="key">{{ label }}</option>
-    </select>
-    <button class="action" :aria-label="dir < 0 ? 'Trier par ordre croissant' : 'Trier par ordre décroissant'" @click="order(sort)">
-      {{ dir < 0 ? '↓' : '↑' }}
-    </button>
-  </div>
+  <SortSelect v-if="!daily" :columns="columns" :sort="sort" />
   <p v-if="ratios.has(sort)" class="hint">Les joueurs avec moins de {{ minGames }} parties apparaissent après les joueurs classés.</p>
   <div class="panel board-wrap">
     <table id="board" class="board" :aria-label="daily ? 'Bilan du jour par gain de LP' : 'Classement des joueurs'">
       <thead><tr>
         <th>#</th><th class="left">Joueur</th>
-        <th v-for="(label, key) in columns" :key="key" :class="'col-' + key"
-            :aria-sort="key === sort ? (dir < 0 ? 'descending' : 'ascending') : undefined">
-          <template v-if="daily">{{ label }}</template>
-          <button v-else :data-sort="key" @click="order(key)">
-            {{ label }} <span aria-hidden="true">{{ key === sort ? (dir < 0 ? '↓' : '↑') : '↕' }}</span>
-          </button>
-        </th>
+        <template v-if="daily"><th v-for="(label, key) in columns" :key="key" :class="'col-' + key">{{ label }}</th></template>
+        <SortHeaders v-else :columns="columns" :sort="sort" />
         <th class="recent">10 dernières parties</th>
       </tr></thead>
       <tbody>

@@ -50,6 +50,10 @@ export function provideSite() {
       document.querySelector('main')?.focus({ preventScroll: true });
     });
   }
+  // Recliquer sur la colonne déjà triée inverse l'ordre.
+  function sortBy(key, current) {
+    go({ tri: key, sens: key === current && route.value.dir === -1 ? 'asc' : '' });
+  }
   function follow(event) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
     const anchor = event.target.closest('a[href^="#"]');
@@ -91,7 +95,7 @@ export function provideSite() {
     clearInterval(timer);
     history.scrollRestoration = 'auto';
   });
-  const state = { data, now, day, games, rows, player, since, route, shown, go, href, playerHref, follow, load, loading, error };
+  const state = { data, now, day, games, rows, player, since, route, shown, go, sortBy, href, playerHref, follow, load, loading, error };
   provide(site, state);
   return state;
 }

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { groupBy } from '../../stats.js';
 import { lpTracked, minGames, singleRecord } from '../model.js';
 import { clock, coverage, dateOnly, fr, kda, lpText, pct, plural } from '../format.js';
 import { useSite } from '../useSite.js';
@@ -44,16 +45,27 @@ const single = computed(() => {
     const { game: g, ties } = singleRecord(games.value, key);
     if (!g) return [];
     const value = key === 'mvp' ? fr(g.mvp) + ' / 10' : key === 'dur' ? clock(g.dur) : g[key];
-    const detail = [data.value.champions[g.c]?.name ?? g.c, kda(g), g.w ? 'Victoire' : 'Défaite'];
-    if (!props.daily) detail.push(dateOnly.format(g.t));
+    const detail = [data.value.champions[g.c]?.name ?? g.c, kda(g), g.w ? 'Victoire' : 'Défaite', dateOnly.format(g.t)];
     if (ties > 1) detail.push(ties + ' parties à égalité');
     return [{ title, key: g.p, champion: g.c, value, detail: detail.join(' · ') }];
   });
 });
+// Sur une journée, deux ou trois joueurs se partagent tout : une carte chacun plutôt qu'une par record.
+const players = computed(() => [...groupBy([...records.value, ...single.value], c => c.key)]);
 </script>
 
 <template>
-  <template v-for="[title, cards] in [[daily ? 'Records du jour' : 'Records des joueurs', records], ['Sur une seule partie', single]]" :key="title">
+  <template v-if="daily">
+    <h2>Records du jour</h2>
+    <div class="cards">
+      <div v-for="[key, list] in players" :key="key" class="card tally">
+        <Champion :id="list[0].champion" kind="loading" />
+        <h3><a :href="playerHref(key)"><PlayerName :id="key" /></a></h3>
+        <dl><div v-for="c in list" :key="c.title"><dt>{{ c.title }}</dt><dd>{{ c.value }}</dd></div></dl>
+      </div>
+    </div>
+  </template>
+  <template v-for="[title, cards] in [['Records des joueurs', records], ['Sur une seule partie', single]]" v-else :key="title">
     <h2>{{ title }}</h2>
     <div v-if="cards.length" class="cards">
       <a v-for="c in cards" :key="c.title" :href="playerHref(c.key)" class="card">

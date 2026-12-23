@@ -2,6 +2,7 @@ import { dayOf, groupBy, summarize } from '../stats.js';
 
 export const tabs = { classement: 'Classement', daily: 'Daily', historique: 'Historique', champions: 'Champions', duel: 'Duel', records: 'Records', stats: 'Statistiques' };
 export const columns = { ladder: 'Rang', lp: '± LP', games: 'Parties', winrate: 'Winrate', kda: 'KDA', mvp: 'Note', streak: 'Série' };
+export const championColumns = { games: 'Parties', winrate: 'Winrate', kda: 'KDA', mvp: 'Note' };
 export const ratios = new Set(['winrate', 'kda', 'mvp']);
 export const minGames = 10;
 

@@ -256,7 +256,7 @@ Le client Vue 3 dans `web/client/` affiche le classement SoloQ, Daily, l'histori
 
 Avec Node 24, depuis la racine du dépôt, exécuter `npm ci --include=dev`, `npm run build:web` puis `npm run start:web`. Ouvrir [le classement local](http://localhost:3013/). Pour le développement, garder le serveur Node actif et lancer `npm run dev:web` dans un second terminal. Vite relaie les appels API au port 3013 ou à la valeur de `PORT` si elle est définie dans les deux terminaux.
 
-Pour limiter le serveur à l'ordinateur local, définir `WEB_HOST=127.0.0.1` dans le terminal qui lance Node. Les liens partagés restent compatibles, par exemple `#vue=historique&periode=7&fr=v` ou `#vue=daily&jour=2026-12-22`. Les tris du classement utilisent `tri` et `sens`. Pour ajouter un lien vers Daily au détail Discord des joueurs suivis en SoloQ, renseigner l'adresse HTTPS du site dans `DUO_DAILY_URL` côté bot. Le lien est désactivé par défaut.
+Pour limiter le serveur à l'ordinateur local, définir `WEB_HOST=127.0.0.1` dans le terminal qui lance Node. Les liens partagés restent compatibles, par exemple `#vue=historique&periode=7&fr=v` ou `#vue=daily&jour=2026-12-22`. Les tris du classement et de Champions utilisent `tri` et `sens`. Pour ajouter un lien vers Daily au détail Discord des joueurs suivis en SoloQ, renseigner l'adresse HTTPS du site dans `DUO_DAILY_URL` côté bot. Le lien est désactivé par défaut.
 
 Avant le premier démarrage Docker et après chaque mise à jour du site, générer `web/dist/` depuis la racine du clone. Sur un serveur sans npm, on peut compiler dans un conteneur temporaire avec les sources web et les modules partagés.
 

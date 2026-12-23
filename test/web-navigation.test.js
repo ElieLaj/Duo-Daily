@@ -51,6 +51,12 @@ test('classement : ratios sous le seuil et valeurs inconnues toujours en dernier
   assert.equal(rows[0], low);
 });
 
+test('champions : même tri que les joueurs, sans rang, à égalité le plus joué d’abord', () => {
+  const [most, tied, best, rare] = [[90, .5], [40, .5], [12, .7], [2, 1]].map(([games, winrate]) => ({ games, winrate }));
+  assert.deepEqual(sortedRows([most, tied, best, rare], 'winrate', -1), [best, most, tied, rare]);
+  assert.deepEqual(sortedRows([most, tied, best, rare], 'games', 1), [rare, best, tied, most]);
+});
+
 test('Daily : rang de fin de journée à Paris, pic manuel exclu du rang et pertes devant LP inconnus', () => {
   const rows = playerRows(data, data.matches.slice(1), '2026-12-22');
   assert.equal(rows[0].ladder, 900);
