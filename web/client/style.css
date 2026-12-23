@@ -57,7 +57,9 @@ small,.hint { font-size: 13px; color: var(--muted); font-weight: 450 }
 .notice,.empty { padding:28px 16px; text-align:center; color:var(--muted) }
 .notice .action { margin:8px }
 .title-row { padding:32px 0 18px; align-items:end }
-.eyebrow { color:var(--gold); font:700 13px/1.5 var(--display); text-transform:uppercase; letter-spacing:.14em }
+.eyebrow,.back { color:var(--gold); font:700 13px/1.5 var(--display); text-transform:uppercase; letter-spacing:.14em }
+.back { display:inline-flex; align-items:center; gap:7px; min-height:44px; margin-top:-22px; text-decoration:none }
+.back span { font-size:22px; line-height:1 }
 h1,h2,figcaption {
   font:italic 800 37px/1 var(--display); text-transform:uppercase; letter-spacing:.005em; overflow-wrap:anywhere;
 }
@@ -101,7 +103,7 @@ td small { display:block }
 .rank { font-weight:600; gap:7px }
 .crest { display:inline-block; width:44px; aspect-ratio:86/64; background:url(/ranks.png) 0 center / 1000% 100% no-repeat; flex:none }
 .art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
-footer.wrap { padding:40px 0; font-size:12.5px; line-height:1.75; color:var(--muted); text-wrap:pretty }
+footer.wrap { padding:40px 0 86px; font-size:12.5px; line-height:1.75; color:var(--muted); text-wrap:pretty }
 @media(max-width:1100px) {
   .wrap { width:94% }
   .ranking>div:first-child { display:block }
@@ -114,7 +116,7 @@ footer.wrap { padding:40px 0; font-size:12.5px; line-height:1.75; color:var(--mu
 @media(max-width:660px) {
   .wrap { width:calc(100% - 24px) }
   .title-row { padding:19px 0 14px; flex-direction:column; align-items:stretch; gap:12px }
-  .title-row:not(.ranking)>div:first-child { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  .title-row>div:has(.eyebrow) { display:flex; align-items:center; justify-content:space-between; gap:10px }
   .eyebrow { order:1; text-align:right; font-size:11px; flex-shrink:0; max-width:110px }
   h1 { font-size:27px }
   .ranking { gap:8px; padding:0 0 6px }

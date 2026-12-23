@@ -75,6 +75,15 @@ body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
 }
 .brand i { color:var(--gold) }
 
+/* Un élément atteint au clavier ne doit pas s'arrêter sous le bouton. */
+html { scroll-padding-bottom:78px }
+.to-menu {
+  position:fixed; z-index:3; right:14px; bottom:16px; min-height:46px; padding:0 18px; display:flex; align-items:center; gap:6px;
+  font:italic 800 18px/1 var(--display); text-transform:uppercase; color:#170e07;
+  background:linear-gradient(110deg,#ffdfa4,#e7ae54); border:1px solid #ffe8b3; border-radius:3px; box-shadow:0 6px 20px #000c;
+}
+.to-menu:hover { background:#ffe8b3 }
+@media(prefers-reduced-motion:no-preference) { .to-menu { animation:podium-in .2s ease-out } }
 @media(max-width:1100px) {
   .mast nav { grid-template-columns:repeat(3,1fr) 155px repeat(3,1fr); gap:3px }
   .mast nav a { font-size:17px }

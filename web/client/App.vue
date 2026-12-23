@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watchEffect } from 'vue';
+import { computed, onMounted, ref, watchEffect } from 'vue';
 import { sortedRows, tabs } from './model.js';
 import { dateOnly, dateTime, nameOf, plural } from './format.js';
 import { provideSite } from './useSite.js';
@@ -17,9 +17,18 @@ import Duos from './components/Duos.vue';
 
 const { data, games, rows, route, player, href, follow, go, load, loading, error } = provideSite();
 const tab = computed(() => route.value?.tab);
+// Une page joueur se range sous le classement.
+const section = computed(() => tab.value === 'joueur' ? 'classement' : tab.value);
 const { origin: nav, box: marker, events: tabEvents } = useHighlight(
-  root => root.querySelector(`[data-tab="${tab.value}"]`)
+  root => root.querySelector(`[data-tab="${section.value}"]`)
 );
+const header = ref(null);
+const scrolled = ref(false);
+onMounted(() => new IntersectionObserver(entries => { scrolled.value = !entries.at(-1).isIntersecting; }).observe(header.value));
+function backToMenu() {
+  nav.value.querySelector('[aria-current]')?.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 const markerStyle = computed(() => {
   if (!marker.value) return;
   const { x, y, width, height } = marker.value;
@@ -46,15 +55,15 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
     <div class="backdrop" aria-hidden="true">
       <Champion v-if="leader?.main" :id="leader.main" kind="splash" />
     </div>
-    <header class="mast">
+    <header ref="header" class="mast">
       <nav ref="nav" aria-label="Vues">
         <a class="brand" href="#" aria-label="Duo Daily, classement">
           <img src="/logo.webp" width="156" height="100" alt="">
           <b>DUO <i>DAILY</i></b>
         </a>
         <template v-if="data">
-          <a v-for="(label, key) in tabs" :key="key" :data-tab="key" :aria-current="key === tab ? 'page' : undefined"
-             :href="href({ vue: key === 'classement' ? '' : key, joueur: '' })" v-on="tabEvents">
+          <a v-for="(label, key) in tabs" :key="key" :data-tab="key" :aria-current="key === tab ? 'page' : key === section ? 'true' : undefined"
+             :href="href({ vue: key === 'classement' ? '' : key, joueur: '', tri: '', sens: '' })" v-on="tabEvents">
             <span>{{ label }}</span>
           </a>
           <span v-if="marker" :key="marker.containerWidth" aria-hidden="true" class="nav-marker" :style="markerStyle"></span>
@@ -73,7 +82,8 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
         </KeepAlive>
         <div class="title-row" :class="{ ranking }">
           <div>
-            <div v-if="!ranking" class="eyebrow">SoloQ <template v-if="data.seasonStart && tab !== 'daily'"> · Saison du {{ dateOnly.format(data.seasonStart) }}</template></div>
+            <a v-if="tab === 'joueur'" class="back" :href="href({ vue: '', joueur: '' })"><span aria-hidden="true">‹</span> Classement</a>
+            <div v-else-if="!ranking" class="eyebrow">SoloQ <template v-if="data.seasonStart && tab !== 'daily'"> · Saison du {{ dateOnly.format(data.seasonStart) }}</template></div>
             <h1>{{ title }} <span v-if="ranking">SoloQ</span></h1>
             <div v-if="ranking" class="counts">
               <span v-if="data.seasonStart">Saison du {{ dateOnly.format(data.seasonStart) }}</span>
@@ -116,5 +126,6 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
       L’historique présente une ligne par joueur et par partie.
       <br>Duo Daily n’est pas approuvé par Riot Games et ne reflète ni les opinions ni les avis de Riot Games ou de toute personne impliquée officiellement dans la production ou la gestion de League of Legends.
     </footer>
+    <button v-if="data && scrolled" class="to-menu" aria-label="Remonter au menu" @click="backToMenu"><span aria-hidden="true">↑</span> Menu</button>
   </div>
 </template>

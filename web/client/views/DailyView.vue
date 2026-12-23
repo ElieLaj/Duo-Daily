@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick } from 'vue';
 import { dayOf } from '../../stats.js';
 import { dailyRows } from '../model.js';
 import { dayLong } from '../format.js';
@@ -9,13 +9,21 @@ import Records from '../components/Records.vue';
 import Duos from '../components/Duos.vue';
 import MatchList from '../components/MatchList.vue';
 
-const { data, day, now, rows, games, go } = useSite();
+const { data, day, now, rows, games, go, shown } = useSite();
 const days = computed(() => [...new Set(data.value.matches.map(g => g.day))]);
 const prev = computed(() => days.value.findLast(d => d < day.value));
 const next = computed(() => days.value.find(d => d > day.value));
 const today = computed(() => dayOf(now.value));
 const played = computed(() => dailyRows(rows.value));
 const latest = computed(() => [...games.value].reverse());
+// `shown` revient à sa valeur de départ à chaque navigation, et le retour arrière le restaure.
+const preview = 5;
+const folded = computed(() => shown.value !== Infinity && latest.value.length > preview + 1);
+async function unfold() {
+  shown.value = Infinity;
+  await nextTick();
+  document.querySelectorAll('.matches .player')[preview]?.focus();
+}
 function change(input) {
   if (input.validity.valid && input.value) go({ jour: input.value });
   else input.value = day.value;
@@ -34,10 +42,11 @@ function change(input) {
   <template v-if="played.length">
     <p class="hint">Par gain de LP · Rang en fin de journée · Heure de Paris</p>
     <Board :rows="played" daily />
+    <h2>Parties du jour</h2>
+    <MatchList :games="folded ? latest.slice(0, preview) : latest" />
+    <button v-if="folded" id="more" class="action" @click="unfold">Voir les {{ latest.length - preview }} autres</button>
     <Records :rows="played" daily />
     <Duos daily />
-    <h2>Toutes les parties</h2>
-    <MatchList :games="latest" />
   </template>
   <p v-else-if="data.seasonStart && day < dayOf(data.seasonStart)" class="empty">
     Cette journée précède la saison affichée. <button class="action" @click="go({ jour: '' })">Dernière journée</button>

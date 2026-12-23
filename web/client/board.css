@@ -14,9 +14,9 @@
 .board { white-space:nowrap; font-size:14px }
 .board th { padding:3px 7px }
 .board thead tr { height:50px }
-.board th button { text-transform:inherit; letter-spacing:inherit }
-.board th button span { color:#92a7c3 }
-.board th[aria-sort] button,.board th button:hover,.board th[aria-sort] span { color:var(--gold) }
+th button { text-transform:inherit; letter-spacing:inherit }
+th button span { color:#92a7c3 }
+th[aria-sort] button,th button:hover,th[aria-sort] span { color:var(--gold) }
 .board tbody tr { cursor:pointer }
 .board tbody tr:hover { background:#1b2b45 }
 .board td { padding:9px 7px }
