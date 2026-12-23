@@ -29,17 +29,24 @@ if (Number.isNaN(SEASON_START)) throw new Error(`SEASON_START "${process.env.SEA
 // fois par minute ne montrerait rien de plus.
 const TTL_MS = 60_000;
 
-const JS = 'text/javascript; charset=utf-8';
-// Liste fermée : aucun chemin de fichier n'est construit depuis l'URL.
-const FILES = {
-  '/': ['public/index.html', 'text/html; charset=utf-8'],
-  '/app.js': ['public/app.js', JS],
-  '/stats.js': ['public/stats.js', JS],
-  '/rank.js': ['../src/rank.js', JS],
-  '/logo.png': ['public/logo.png', 'image/png'],
-  '/ranks.png': ['public/ranks.png', 'image/png'],
-  '/robots.txt': ['public/robots.txt', 'text/plain; charset=utf-8'],
-};
+// Liste fermée issue du build, jamais de chemin construit depuis la requête.
+// En développement, Vite sert le client et relaie seulement /api.
+const files = new Map([
+  ['/', ['dist/index.html', 'text/html; charset=utf-8']],
+  ['/logo.png', ['dist/logo.png', 'image/png']],
+  ['/ranks.png', ['dist/ranks.png', 'image/png']],
+  ['/robots.txt', ['dist/robots.txt', 'text/plain; charset=utf-8']],
+]);
+const assets = await fs.readdir(path.join(ROOT, 'dist/assets')).catch((err) => {
+  if (err.code !== 'ENOENT') throw err;
+  console.warn('[web] Client absent. Lancez npm run build:web ou npm run dev:web.');
+  return [];
+});
+for (const name of assets) {
+  if (!/^[\w.-]+\.(js|css)$/.test(name)) continue;
+  const type = name.endsWith('.js') ? 'text/javascript' : 'text/css';
+  files.set('/assets/' + name, ['dist/assets/' + name, type + '; charset=utf-8']);
+}
 
 async function buildPayload() {
   const since = Date.now() >= SEASON_START ? SEASON_START : 0;
@@ -49,13 +56,18 @@ async function buildPayload() {
   let matches;
   let samples;
   try {
+    // Le bot migre les anciennes archives à son prochain démarrage.
+    // Le lecteur web doit aussi pouvoir afficher une copie antérieure.
+    const columns = new Set(db.prepare('PRAGMA table_info(matches)').all().map(row => row.name));
     matches = db.prepare(`
       SELECT player_key AS p, player_label AS label, match_id AS id, ended_at AS t,
              champion_name AS c, kills AS k, deaths AS d, assists AS a, cs,
              duration_sec AS dur, win AS w, lp_delta_games AS lpn,
              -- Au-delà de 100 LP par partie, c'est un reset de saison, pas un gain.
              CASE WHEN ABS(lp_delta) <= 100 * lp_delta_games THEN lp_delta END AS lp,
-             mvp_score AS mvp, role, duo_with AS duo
+             ${columns.has('mvp_score') ? 'mvp_score' : 'NULL'} AS mvp,
+             ${columns.has('role') ? 'role' : 'NULL'} AS role,
+             ${columns.has('duo_with') ? 'duo_with' : 'NULL'} AS duo
       FROM matches
       WHERE queue_id = ? AND ended_at >= ? AND win IS NOT NULL AND COALESCE(remake, 0) = 0
       ORDER BY ended_at ASC
@@ -145,7 +157,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    const file = FILES[pathname];
+    const file = files.get(pathname);
     if (!file) return end(404, 'text/plain; charset=utf-8', 'Introuvable');
     return end(200, file[1], await fs.readFile(path.join(ROOT, file[0])), { 'Cache-Control': 'no-cache' });
   } catch (err) {
@@ -154,4 +166,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`[web] classement sur le port ${PORT}`));
+server.listen(PORT, process.env.WEB_HOST, () => console.log(`[web] classement sur le port ${PORT}`));

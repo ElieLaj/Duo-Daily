@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { entryAt, ladderPoints } from '../src/rank.js';
-import { breakdown, dayOf, duos, smoothPath, summarize } from '../web/public/stats.js';
+import { breakdown, dayOf, duos, smoothPath, summarize } from '../web/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -27,6 +27,28 @@ test('summarize : aucun match ne donne ni ratio ni division par zéro', () => {
   assert.equal(s.winrate, null);
   assert.equal(s.kda, null);
   assert.equal(s.streak, 0);
+  assert.equal(s.lp, null);
+});
+
+test('LP : ne pas confondre absence de mesure, somme nulle et mesure incomplète', () => {
+  const unknown = game(0, { lp: null });
+  assert.equal(summarize([unknown]).lp, null);
+  const zero = summarize([game(1), game(0, { lp: -20 })]);
+  assert.equal(zero.lp, 0);
+  assert.equal(zero.measuredGames, 2);
+  const partial = summarize([unknown, game(1)]);
+  assert.equal(partial.lp, 20);
+  assert.equal(partial.measuredGames, 1);
+});
+
+test('LP : un lot n’est crédité que si les parties du joueur sont dans la période', () => {
+  const end = game(1, { lp: 27, lpn: 2 });
+  const complete = summarize([game(1, { lp: null }), end]);
+  assert.equal(complete.lp, 27);
+  assert.equal(complete.measuredGames, 2);
+  const split = summarize([game(1, { p: 'B#2', lp: null }), end]);
+  assert.equal(split.lp, null);
+  assert.equal(split.splitBatch, true);
 });
 
 test('dayOf : la journée va de minuit à minuit à Paris, été comme hiver', () => {

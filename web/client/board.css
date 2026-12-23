@@ -1,0 +1,102 @@
+#podium { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:24px }
+.step {
+  --metal:var(--gold);
+  position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:start;
+  padding:18px 22px; min-height:178px; color:var(--text); text-decoration:none; overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--metal) 47%,var(--line)); border-radius:12px;
+  background:linear-gradient(112deg, #10192b 34%, transparent 85%),
+    repeating-linear-gradient(115deg,transparent 0 23px,#ffffff0a 24px 25px),
+    linear-gradient(140deg,#111a2b 40%,color-mix(in srgb,var(--metal) 36%,#15223b));
+}
+.step:nth-child(2) { --metal:#b6cdeb }
+.step:nth-child(3) { --metal:#e59b79 }
+.step:hover { border-color:var(--metal) }
+.step .art { z-index:-1; object-position:60% 24%; mask-image:linear-gradient(95deg,transparent 8%,#000 85%); opacity:.86 }
+.step::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#08101ef2, #0b13257a 55%, transparent 96%),linear-gradient(transparent 44%, #070d19ce) }
+.step::before { content:""; position:absolute; width:4px; background:var(--metal); inset:16px auto 16px 0 }
+.step .watermark { position:absolute; right:-8%; top:8%; width:58%; z-index:-2; transform:rotate(-12deg); opacity:.7 }
+.step .watermark i { width:100% }
+.step .watermark span { display:none }
+.metal { display:flex; align-items:center; gap:9px; color:var(--metal) }
+.metal i { width:11px; height:11px; transform:rotate(45deg); background:var(--metal); box-shadow:inset 0 0 0 2px #141c2c; border:1px solid var(--metal) }
+.step .player-name { font:700 clamp(23px,2vw,30px)/1.14 var(--display); margin:12px 0 8px; max-width:100%; text-shadow:0 1px 5px #000 }
+.step small,.step-result { color:#d5e0f1; font-size:14px; text-shadow:0 1px 4px #000 }
+.step .rank:not(.watermark) { margin-top:auto }
+.step-result { margin-top:7px; font-size:13px }
+.mobile-sort,.board :is(.col-kda,.col-mvp,.col-streak) > span { display:none }
+.board { white-space:nowrap; font-size:14px }
+.board th { padding:3px 7px }
+.board thead tr { height:50px }
+.board th button { font-weight:inherit; font-size:inherit }
+.board th button span { color:#92a7c3 }
+.board th[aria-sort] button,.board th button:hover,.board th[aria-sort] span { color:var(--gold) }
+.board tbody tr { cursor:pointer }
+.board tbody tr:hover { background:#1b2b45 }
+.board td { padding:12px 7px }
+.board .identity,.board .col-ladder { text-align:left }
+.board .identity { white-space:normal; width:18% }
+.board .player { font-size:16px; text-align:left }
+.board .player .champ { border-radius:50%; width:40px; height:40px; border:1px solid #ffffff42 }
+.board .position { color:var(--muted); font:700 19px var(--display); width:48px }
+.board .threshold { color:var(--gold) }
+.board .col-winrate { font-weight:650 }
+.bar { display:block; height:4px; border-radius:4px; overflow:hidden; width:60px; margin:4px auto 0; background:#344663 }
+.bar i { display:block; background:var(--win); height:100% }
+.last { display:flex; align-items:center; justify-content:end; gap:3px; margin-right:9px }
+.last>span { border-bottom:3px solid; padding-bottom:3px }
+.last .loss .champ { filter:saturate(.22); opacity:.8 }
+.last .champ { width:24px; height:24px; border-radius:3px; font-size:12px }
+@media(max-width:1210px) {
+  .board .recent { display:none }
+  .step { padding-inline:15px }
+}
+@media(max-width:1020px) {
+  #podium { display:none }
+  .mobile-sort { display:flex; align-items:center; gap:8px; margin-bottom:14px }
+  .mobile-sort label { margin-right:auto; font-size:14px; color:var(--muted) }
+  .mobile-sort select { min-width:132px }
+  .mobile-sort button { width:44px; font-size:19px; line-height:1 }
+  .board,.board tbody { display:block; white-space:normal }
+  .board thead { display:none }
+  .board tbody tr {
+    display:grid; gap:5px 9px; align-items:center; padding:12px 16px;
+    grid-template-columns:26px minmax(0,1fr) auto auto;
+    grid-template-areas:"pos player player lp" "pos rank games winrate" "pos last last extra";
+  }
+  .board td { padding:0; font-size:14px }
+  .board .position { grid-area:pos; width:auto; align-self:start; line-height:44px }
+  .board tr:first-child { background:linear-gradient(90deg,#f1c47b15,transparent); box-shadow:inset 3px 0 var(--gold) }
+  .board tr:first-child .position { color:var(--gold) }
+  .board tr:nth-child(2) .position { color:#c0d7f0 }
+  .board tr:nth-child(3) .position { color:#eda87c }
+  .board .identity { grid-area:player; width:100% }
+  .board .player { gap:8px }
+  .board .player .champ { width:34px; height:34px }
+  .board .player-name small { white-space:normal }
+  .board .col-ladder { grid-area:rank }
+  .board .rank { gap:4px }
+  .board .rank small { display:block; margin:0 }
+  .board .crest { width:32px }
+  .board .col-lp { grid-area:lp; max-width:102px; text-align:right }
+  .board .col-games { grid-area:games }
+  .board .col-games small { white-space:nowrap }
+  .board .col-winrate { grid-area:winrate; text-align:right }
+  .board .bar { width:46px; margin-inline:auto 0 }
+  .board .col-kda,.board .col-mvp,.board .col-streak { display:none }
+  .board .selected { display:block; grid-area:extra; text-align:right; font-size:13px }
+  .board .selected>span { display:inline; color:var(--muted) }
+  .board td.recent { display:block; grid-area:last; min-width:0 }
+  .last { justify-content:start; margin:4px 0 0; gap:3px }
+  .last>span { min-width:0 }
+  .last .champ { width:100%; max-width:26px; min-width:0; height:auto; aspect-ratio:1 }
+  .last .fallback { width:22px; max-width:100%; font-size:11px }
+}
+@media(max-width:460px) {
+  .board tbody tr { grid-template-columns:18px minmax(0,1fr) auto auto; padding:9px 10px 12px; gap:4px 7px }
+  .board td { font-size:13px }
+  .board .player { font-size:15px }
+  .board .col-lp { font-size:14px }
+  .board .rank { flex-wrap:wrap }
+  .board .player-name { max-width:100% }
+  .last { gap:2px }
+}

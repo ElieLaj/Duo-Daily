@@ -252,16 +252,51 @@ Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répond
 
 ### Site de classement
 
-`web/server.js` sert un classement public (rangs, winrate, stats jour par jour, historique filtrable, champions, duel entre deux joueurs, records, page par joueur) dont chaque vue se partage par son URL, à partir de `data/history.sqlite`, ouvert en lecture seule. C'est un conteneur séparé du bot, qui ne voit ni `.env` ni aucun secret :
+Le client Vue 3 dans `web/client/` affiche le classement SoloQ, Daily, l'historique, les champions, les duels, les records et les profils. Le serveur Node sert le client compilé par Vite et lit `data/history.sqlite` en lecture seule pour `GET /api/data`. Le conteneur web reste séparé du bot, sans accès à son fichier `.env`.
+
+Avec Node 24, depuis la racine du dépôt, exécuter `npm ci --include=dev`, `npm run build:web` puis `npm run start:web`. Ouvrir [le classement local](http://localhost:3013/). Pour le développement, garder le serveur Node actif et lancer `npm run dev:web` dans un second terminal. Vite relaie les appels API au port 3013 ou à la valeur de `PORT` si elle est définie dans les deux terminaux.
+
+Pour limiter le serveur à l'ordinateur local, définir `WEB_HOST=127.0.0.1` dans le terminal qui lance Node. Les liens partagés restent compatibles, par exemple `#vue=historique&periode=7&fr=v` ou `#vue=daily&jour=2026-12-22`. Les tris du classement utilisent `tri` et `sens`. Pour ajouter un lien vers Daily au détail Discord des joueurs suivis en SoloQ, renseigner l'adresse HTTPS du site dans `DUO_DAILY_URL` côté bot. Le lien est désactivé par défaut.
+
+Avant le premier démarrage Docker et après chaque mise à jour du site, générer `web/dist/` depuis la racine du clone. Sur un serveur sans npm, on peut compiler dans un conteneur temporaire avec les sources web et les modules partagés.
 
 ```sh
-cd ~/bot-elo && docker run -d --name bot-elo-web --restart unless-stopped --user 1000:1000 \
-  -e TZ=Europe/Paris -p 3013:3013 \
-  -v "$PWD/web:/app/web:ro" -v "$PWD/src:/app/src:ro" -v "$PWD/package.json:/app/package.json:ro" \
-  -v "$PWD/data:/app/data" -w /app node:24-alpine node web/server.js
+cd ~/bot-elo
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD/package.json:/tmp/package.json:ro" -v "$PWD/package-lock.json:/tmp/package-lock.json:ro" \
+  -v "$PWD/src:/tmp/src:ro" -v "$PWD/web:/tmp/web" -w /tmp \
+  node:24-alpine sh -c 'npm ci --include=dev && npm run build:web'
 ```
 
-À partir du 6 janvier 2027 à minuit (Paris), le site bascule seul sur la nouvelle saison : parties, rangs et pics antérieurs n'y apparaissent plus, sans rien effacer de la base. Pour une autre date, change la valeur par défaut de `SEASON_START` dans `web/server.js`. Les fichiers de `web/public/` sont relus à chaque requête ; seul un changement de `web/server.js` demande `docker restart bot-elo-web`.
+Le site tourne dans une image autonome. Le code et les fichiers compilés sont copiés à la construction. Le seul montage à l'exécution est le dossier de données en lecture seule. Un redémarrage seul conserve la version installée.
+
+Depuis la racine du dépôt contenant le client compilé, construire une image avec une étiquette unique. Vérifier la nouvelle version sur un port local avant de lui attribuer le port 3013.
+
+```sh
+version=$(date -u +%Y%m%dT%H%M%SZ)
+image="duo-daily-web:$version"
+docker build -f web/Dockerfile -t "$image" .
+docker run -d --name "duo-check-$version" -p 127.0.0.1::3013 \
+  -v "$HOME/bot-elo/data:/app/data:ro" "$image"
+endpoint=$(docker port "duo-check-$version" 3013/tcp)
+curl -fsS --retry 8 --retry-all-errors --retry-delay 1 "http://$endpoint/"
+curl -fsS -o /dev/null "http://$endpoint/api/data"
+docker stop "duo-check-$version" && docker rm "duo-check-$version"
+```
+
+Après validation, conserver le conteneur précédent arrêté pour pouvoir le relancer. Lors d'une première installation, ignorer la ligne de renommage et d'arrêt.
+
+```sh
+docker rename bot-elo-web "bot-elo-web-before-$version" && docker stop "bot-elo-web-before-$version"
+docker run -d --name bot-elo-web --restart unless-stopped -p 3013:3013 \
+  -v "$HOME/bot-elo/data:/app/data:ro" "$image"
+curl -fsS --retry 8 --retry-all-errors --retry-delay 1 http://127.0.0.1:3013/
+curl -fsS -o /dev/null http://127.0.0.1:3013/api/data
+```
+
+Contrôler aussi le domaine HTTPS, les fichiers JS et CSS et les vues du site. En cas d'échec, arrêter et renommer le nouveau conteneur, puis redonner le nom `bot-elo-web` à l'ancien et le démarrer. Vérifier à nouveau le site et l'API.
+
+À partir du 6 janvier 2027 à minuit (Paris), le site bascule seul sur la nouvelle saison. Les parties, rangs et pics antérieurs n'y apparaissent plus et la base reste intacte. Pour une autre date, définir `SEASON_START` au format ISO 8601 dans le conteneur web.
 
 ## Fonctionnement
 

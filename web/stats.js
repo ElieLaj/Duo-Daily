@@ -16,7 +16,7 @@ export function summarize(games) {
   const s = {
     games: games.length, wins: 0, kills: 0, deaths: 0, assists: 0, cs: 0, seconds: 0, lp: 0,
     // Série en cours, signée : +3 = trois victoires, −2 = deux défaites.
-    streak: 0, bestWin: 0, bestLoss: 0,
+    streak: 0, bestWin: 0, bestLoss: 0, measuredGames: 0, splitBatch: false,
   };
   const champions = new Map();
   let mvpSum = 0;
@@ -30,7 +30,6 @@ export function summarize(games) {
     s.assists += g.a ?? 0;
     s.cs += g.cs ?? 0;
     s.seconds += g.dur ?? 0;
-    s.lp += g.lp ?? 0;
     s.streak = win ? Math.max(s.streak, 0) + 1 : Math.min(s.streak, 0) - 1;
     s.bestWin = Math.max(s.bestWin, s.streak);
     s.bestLoss = Math.max(s.bestLoss, -s.streak);
@@ -48,6 +47,21 @@ export function summarize(games) {
     champions.set(g.c, c);
   }
 
+  // Le bot dépose le delta d'un lot sur sa dernière partie. Une période qui
+  // coupe le lot ne permet pas de répartir les LP entre ses deux moitiés.
+  const available = new Map();
+  for (const g of games) {
+    const count = (available.get(g.p) ?? 0) + 1;
+    const size = g.lpn ?? 1;
+    if (Number.isFinite(g.lp) && size > 0) {
+      if (size <= count) {
+        s.lp += g.lp;
+        s.measuredGames += size;
+      } else s.splitBatch = true;
+      available.set(g.p, 0);
+    } else available.set(g.p, count);
+  }
+  if (!s.measuredGames) s.lp = null;
   const kda = (x) => (x.kills + x.assists) / Math.max(1, x.deaths);
   s.losses = s.games - s.wins;
   s.winrate = s.games ? s.wins / s.games : null;

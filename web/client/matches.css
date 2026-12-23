@@ -1,0 +1,61 @@
+.filters { display:flex; flex-wrap:wrap; align-items:end; gap:14px; margin-bottom:22px }
+.filters label { display:grid; gap:6px; color:var(--muted); font-size:13px; font-weight:600; flex:1; max-width:300px; min-width:0 }
+.filters select { width:100% }
+.reset,.expand { color:var(--gold); font-weight:600; font-size:14px }
+.reset:hover,.expand:hover { text-decoration:underline }
+#feed-sum b { color:var(--text) }
+.match-list { list-style:none; padding:0 }
+.match,.match-head {
+  display:grid; align-items:center; padding:10px 18px; gap:10px;
+  grid-template-columns:105px minmax(0,1.3fr) minmax(0,1.2fr) 88px 96px 76px 110px 62px 46px;
+}
+.personal :is(.match,.match-head) { grid-template-columns:105px minmax(0,1.2fr) 88px 96px 76px 110px 62px 46px }
+.match-head { font-size:13px; padding-block:14px; color:var(--muted); font-weight:600 }
+.match { box-shadow:inset 3px 0 var(--win); background:linear-gradient(90deg,#62ddbb0a,transparent 30%) }
+.match.lost { box-shadow:inset 3px 0 var(--loss); background:linear-gradient(90deg,#ff8a930a,transparent 30%) }
+.match time { color:var(--muted); font-size:13px }
+.match .champ-cell { overflow-wrap:anywhere }
+.match .score,.match .delta { white-space:nowrap }
+.match .score small { display:block }
+.match .details { display:contents }
+.match .expand { display:none }
+.match .label,#champs .label { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+#more { display:flex; margin:20px auto }
+@media(max-width:1090px) {
+  .matches .match-head { display:none }
+  .matches .match {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) 90px 86px 74px;
+    grid-template-areas:"user champ result delta toggle" "date champ score score toggle" "info info info info info";
+    padding:13px 16px; gap:0 10px;
+  }
+  .match .player { grid-area:user }
+  .match time { grid-area:date }
+  .match .result { grid-area:result }
+  .match .delta { grid-area:delta; text-align:right }
+  .match .score { grid-area:score }
+  .match .champ-cell { grid-area:champ }
+  .match .expand { display:block; grid-area:toggle }
+  .match .details { display:none }
+  .match .details.open { grid-area:info; display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:14px }
+  .match .label,#champs .label { position:static; clip-path:none; color:var(--muted) }
+  .personal .match { grid-template-areas:"champ champ result delta toggle" "date date score score toggle" "info info info info info" }
+}
+@media(max-width:760px) {
+  .filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(105px,.62fr); gap:10px }
+  .filters label { max-width:none }
+  .filters label:first-child,#duel .filters label { grid-column:1/-1 }
+  .filters select { padding:8px }
+  .filters .reset { grid-column:1/-1; justify-self:start }
+  .matches .match {
+    grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"user result delta" "champ score score" "date toggle toggle" "info info info";
+    padding:9px 13px 4px 15px; column-gap:9px; font-size:14px;
+  }
+  .personal .match { grid-template-areas:"champ result delta" "date score score" "toggle toggle toggle" "info info info" }
+  .match .champ-cell { gap:7px; font-size:13px }
+  .match .champ { width:28px; height:28px }
+  .match .expand { justify-self:end }
+  .match .score { text-align:right }
+  .match .details.open { margin:0; padding:12px 0; justify-content:space-between; gap:6px; font-size:13px }
+  .match .player-name small { white-space:normal }
+}

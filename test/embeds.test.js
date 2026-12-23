@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { dailyLink } from '../src/links.js';
 
 import {
   buildGroupMatchMessage,
@@ -10,6 +11,13 @@ import {
 } from '../src/embeds.js';
 
 const player = { key: 'Joueur#EUW', label: 'Joueur #EUW', gameName: 'Joueur', tagLine: 'EUW' };
+
+test('lien Daily facultatif en heure de Paris, sans reprendre les paramètres du site', () => {
+  const at = new Date('2026-07-12T22:30:00Z');
+  assert.equal(dailyLink(at, ''), null);
+  assert.equal(dailyLink(at, 'adresse incorrecte'), null);
+  assert.equal(dailyLink(at, 'https://exemple.fr/?q=a#vue=duel'), 'https://exemple.fr/#vue=daily&jour=2026-07-13');
+});
 const partie = (over) => ({
   championName: 'Jinx', win: true, remake: false,
   kills: 1, deaths: 9, assists: 2, cs: 140, durationSec: 1800,

@@ -1,0 +1,6 @@
+**
+!package.json
+!src/champions.js
+!src/ddragon.js
+!web/server.js
+!web/dist/**

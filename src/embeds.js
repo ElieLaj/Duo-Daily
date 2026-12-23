@@ -2,7 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import { config } from './config.js';
 import { emblemUrl, ladderPoints, rankLabel, tierColor } from './rank.js';
 import { rankEmoji } from './emojis.js';
-import { opggUrl } from './links.js';
+import { dailyLink, opggUrl } from './links.js';
 import { formatDateFr, formatDateTimeFr } from './time.js';
 import {
   GIF_STREAK_MIN,
@@ -346,7 +346,11 @@ export function buildPlayerDetailMessage(detail) {
 
   // Pas de champ « Pic » ici : il est déjà rendu en sous-texte sous la
   // variation de LP par playerEmbed, discrètement, comme demandé.
-  embed.addFields({ name: 'Profil', value: `[Voir sur op.gg](${url})` });
+  const daily = config.queueId === 420 && config.players.some(p => p.key === detail.player.key)
+    ? dailyLink(detail.at) : null;
+  const links = [`[Voir sur op.gg](${url})`];
+  if (daily) links.push(`[Journée sur Duo Daily](${daily})`);
+  embed.addFields({ name: 'Profil', value: links.join(' · ') });
 
   const footer = [QUEUE_LABEL[config.queue] ?? config.queue, `résumé du ${detail.dateLabel}`];
   if (detail.previous?.takenAt) {

@@ -89,6 +89,7 @@ export const config = {
   discordToken: str('DISCORD_TOKEN'),
   channelId: str('DISCORD_CHANNEL_ID'),
   guildId: str('DISCORD_GUILD_ID'),
+  dailyUrl: str('DUO_DAILY_URL'),
 
   riotKey: str('RIOT_API_KEY'),
   platform: str('RIOT_PLATFORM', 'euw1'),

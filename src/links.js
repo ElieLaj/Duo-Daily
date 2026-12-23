@@ -1,5 +1,16 @@
 import { config } from './config.js';
 
+/** Le site ne publie que la SoloQ, regroupée par journée de Paris. */
+export function dailyLink(at, base = config.dailyUrl) {
+  if (!base || !at || !URL.canParse(base)) return null;
+  const url = new URL(base);
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(at);
+  url.search = '';
+  url.hash = new URLSearchParams({ vue: 'daily', jour: day }).toString();
+  return url.href;
+}
+
 /**
  * Correspondance plateforme Riot -> region op.gg.
  * op.gg utilise ses propres codes, distincts des plateformes de l'API.
