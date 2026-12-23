@@ -3,9 +3,10 @@
  *
  * Processus séparé du bot, et qui n'importe pas src/config.js : un serveur
  * exposé sur Internet n'a aucune raison d'avoir le token Discord ou la clé
- * Riot en mémoire. Seules des statistiques de partie sortent d'ici — ni PUUID,
- * ni identifiant Discord, ni échanges avec l'IA.
+ * Riot en mémoire. Seules des statistiques de partie et la photo des joueurs
+ * liés sortent d'ici — ni PUUID, ni identifiant Discord, ni échanges avec l'IA.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -55,12 +56,17 @@ for (const name of assets) {
     ext === 'woff2' ? null : zlib.gzipSync(await fs.readFile(path.join(ROOT, file)))]);
 }
 
+// Photos Discord copiées par le bot, sous un nom tiré de leur contenu : l'empreinte
+// de Discord et l'identifiant du membre ne sortent pas de la base.
+let avatars = new Map();
+
 async function buildPayload() {
   // Connexion ouverte le temps de la lecture : elle survit ainsi sans état à
   // un redémarrage du bot ou à un remplacement du fichier.
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
   let matches;
   let samples;
+  let photos = [];
   try {
     // Le bot migre les anciennes archives à son prochain démarrage.
     // Le lecteur web doit aussi pouvoir afficher une copie antérieure.
@@ -88,6 +94,9 @@ async function buildPayload() {
       WHERE queue_id = ?
       ORDER BY sampled_at ASC
     `).all(QUEUE_ID);
+    if (db.prepare('PRAGMA table_info(player_links)').all().some(row => row.name === 'avatar')) {
+      photos = db.prepare('SELECT player_key AS p, avatar FROM player_links WHERE avatar IS NOT NULL').all();
+    }
   } finally {
     db.close();
   }
@@ -95,6 +104,10 @@ async function buildPayload() {
   const labels = new Map();
   for (const row of [...samples, ...matches]) if (row.label) labels.set(row.p, row.label);
   const strip = ({ label, ...rest }) => rest;
+
+  const avatarOf = new Map(photos.map(({ p, avatar }) =>
+    [p, '/api/avatar/' + createHash('sha256').update(avatar).digest('hex').slice(0, 20)]));
+  avatars = new Map(photos.map(({ p, avatar }) => [avatarOf.get(p), avatar]));
 
   const champions = {};
   for (const id of new Set(matches.map((m) => m.c).filter(Boolean))) {
@@ -105,7 +118,7 @@ async function buildPayload() {
   return {
     generatedAt: Date.now(),
     seasonStart: Date.now() >= SEASON_START ? SEASON_START : null,
-    players: [...labels].map(([key, label]) => ({ key, label })),
+    players: [...labels].map(([key, label]) => ({ key, label, avatar: avatarOf.get(key) })),
     champions,
     matches: matches.map(strip),
     samples: samples.map(strip),
@@ -162,6 +175,13 @@ const server = http.createServer(async (req, res) => {
         Vary: 'Accept-Encoding',
         ...(gzip && { 'Content-Encoding': 'gzip' }),
       });
+    }
+
+    if (pathname.startsWith('/api/avatar/')) {
+      await payload(); // Relit la base après un redémarrage ou une liaison retirée.
+      const photo = avatars.get(pathname);
+      if (!photo) return end(404, 'text/plain; charset=utf-8', 'Introuvable');
+      return end(200, 'image/webp', photo, { 'Cache-Control': 'public, max-age=86400' });
     }
 
     const file = files.get(pathname);

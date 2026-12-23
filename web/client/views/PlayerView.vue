@@ -49,6 +49,7 @@ const groups = computed(() => [
 <template>
   <div class="profile panel">
     <Champion :id="row.main" kind="splash" />
+    <span v-if="row.avatar" class="shield"><img :src="row.avatar" alt=""></span>
     <div>
       <b>{{ row.key }}</b> · <a :href="profile" target="_blank" rel="noopener noreferrer">Profil op.gg</a>
       <p><Rank :entry="row.current" /></p>

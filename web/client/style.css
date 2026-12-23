@@ -100,6 +100,10 @@ td small { display:block }
 .player-name small { font-family:system-ui,sans-serif; font-size:12px; font-weight:500 }
 .champ { display:block; width:34px; height:34px; border-radius:6px; flex:none; object-fit:cover }
 .fallback { display:grid; place-items:center; background:linear-gradient(145deg,#394766,#182039); font-weight:bold; color:#d5dfef }
+/* Photo Discord, dans le même blason que la médaille du podium. */
+.shield,.shield img { display:block; clip-path:polygon(50% 0,100% 23%,91% 68%,50% 100%,9% 68%,0 23%) }
+.shield { flex:none; width:42px; height:48px; padding:2px; background:linear-gradient(135deg,#fff1b1,#f7bd53 30%,#a76124 60%,#fff1b1) }
+.shield img { width:100%; height:100%; object-fit:cover }
 .rank { font-weight:600; gap:7px }
 .crest { display:inline-block; width:44px; aspect-ratio:86/64; background:url(/ranks.png) 0 center / 1000% 100% no-repeat; flex:none }
 .art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }

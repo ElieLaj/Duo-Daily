@@ -46,7 +46,7 @@ const leaders = computed(() => sortedRows(props.rows.filter(r => r.current), 'la
             </div>
           </div>
         </div>
-        <Medal :place="i + 1" />
+        <Medal :place="i + 1" :photo="r.avatar" />
       </a>
     </div>
     <div class="separator">

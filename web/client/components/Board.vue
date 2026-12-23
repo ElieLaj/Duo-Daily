@@ -35,7 +35,8 @@ function openRow(event) {
           <td class="position">{{ i + 1 }}</td>
           <td class="identity">
             <a class="player" :id="'row-' + r.key" :href="playerHref(r.key)">
-              <Champion v-if="r.main" :id="r.main" />
+              <span v-if="r.avatar" class="shield"><img :src="r.avatar" alt=""></span>
+              <Champion v-else-if="r.main" :id="r.main" />
               <span v-else class="champ fallback" aria-hidden="true">{{ r.key.slice(0, 1) }}</span>
               <PlayerName :id="r.key" />
             </a>
