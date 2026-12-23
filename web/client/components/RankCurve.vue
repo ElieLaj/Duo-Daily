@@ -6,7 +6,8 @@ import { useSite } from '../useSite.js';
 import { dateTime } from '../format.js';
 import Rank from './Rank.vue';
 
-const props = defineProps({ rows: Array });
+// `hues` : une { color, dash } par ligne quand la page porte déjà la légende.
+const props = defineProps({ rows: Array, hues: Array });
 const { since } = useSite();
 const hover = ref(null);
 const opened = ref(false);
@@ -19,7 +20,7 @@ const plot = computed(() => {
   if (!series.length) return '';
   const W = 640;
   const H = 200;
-  const duel = rows.length > 1;
+  const duel = rows.length > 1 || Boolean(props.hues);
   const t0 = Math.min(...series.map((s) => s.points[0].t));
   const t1 = Math.max(...series.map((s) => s.points.at(-1).t));
   for (const s of series) s.points = s.points.map((p, n, { length }) => ({ ...p, x: duel ? (p.t - t0) / (t1 - t0 || 1) : n / (length - 1) }));
@@ -53,7 +54,8 @@ const plot = computed(() => {
   const times = [0, 1 / 3, 2 / 3, 1].map((f) => [f, dateTime.format(dateAt(f))]);
   const short = t1 - t0 < 4 * 864e5;
 
-  const colors = ['var(--blue)', 'var(--loss)'];
+  const colors = props.hues?.map((h) => h.color) ?? ['var(--blue)', 'var(--loss)'];
+  const dashed = (i) => (props.hues ? props.hues[i].dash : i > 0);
   const edges = [hi, ...[2800,2400,2000,1600,1200,800,400].filter(l => l > lo && l < hi), lo];
   const stops = edges.slice(1).flatMap((bottom, i) => {
     const entry = entryAt((bottom + edges[i]) / 2);
@@ -61,7 +63,7 @@ const plot = computed(() => {
       : 'color-mix(in srgb, #' + tierColor(entry).toString(16).padStart(6,'0') + ' 78%, white)';
     return [edges[i], bottom].map(l => ({ offset: y(l), color }));
   });
-  return { paths, times, ticks, duel, short, y, stops, colors, all, high, low };
+  return { paths, times, ticks, duel, short, y, stops, colors, dashed, all, high, low };
 });
 watch(plot, () => { hover.value = null; });
 function point(event) {
@@ -79,7 +81,7 @@ const readings = computed(() => [...plot.value.all].sort((a,b) => b.t - a.t));
   <figure v-if="plot" class="curve panel">
     <figcaption>Évolution du rang</figcaption>
     <p class="hint">{{ plot.duel ? 'Échelle de temps commune' : 'Relevés espacés uniformément' }} · Heure de Paris</p>
-    <div v-for="s in plot.paths" :key="s.key" class="legend">
+    <div v-for="s in hues ? [] : plot.paths" :key="s.key" class="legend">
       <b v-if="plot.duel" :style="{ color:plot.colors[s.i] }"><span aria-hidden="true">{{ s.i ? '┄' : '━' }}</span> {{ s.key }}</b>
       {{ dateTime.format(s.points[0].t) }} · {{ position(s.points[0]) }} → {{ dateTime.format(s.points.at(-1).t) }} · {{ position(s.points.at(-1)) }}
     </div>
@@ -98,8 +100,8 @@ const readings = computed(() => [...plot.value.all].sort((a,b) => b.t - a.t));
           </defs>
           <path v-for="l in plot.ticks" :key="l" :d="'M0,' + plot.y(l)*200 + 'H640'" stroke="#354464" stroke-dasharray="4 4"/>
           <g v-for="s in plot.paths" :key="s.key">
-            <path :d="s.d + 'V200H' + s.points[0].x*640 + 'Z'" :fill="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" opacity=".12" />
-            <path :d="s.d" fill="none" :stroke="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" :stroke-dasharray="s.i ? '7 4' : undefined" stroke-width="2.5" />
+            <path v-if="plot.paths.length < 3" :d="s.d + 'V200H' + s.points[0].x*640 + 'Z'" :fill="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" opacity=".12" />
+            <path :d="s.d" fill="none" :stroke="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" :stroke-dasharray="plot.dashed(s.i) ? '7 4' : undefined" stroke-width="2.5" />
           </g>
         </svg>
         <template v-for="s in dots" :key="s.key">
@@ -107,7 +109,7 @@ const readings = computed(() => [...plot.value.all].sort((a,b) => b.t - a.t));
         </template>
         <div v-if="hover" class="tip" :style="{ left:hover.x*100+'%', transform:'translateX(' + (-hover.x*100) + '%)' }">
           {{ dateTime.format(hover.t) }}
-          <div v-for="s in dots" :key="s.key">{{ s.key }} · {{ s.p ? position(s.p) : '–' }}</div>
+          <div v-for="s in dots" :key="s.key"><i v-if="hues" class="key" :style="{ background:plot.colors[s.i] }"></i>{{ s.key }} · {{ s.p ? position(s.p) : '–' }}</div>
         </div>
       </div>
       <div class="times"><span v-for="[f,text] in plot.times" :key="f">{{ plot.short ? text : text.slice(0,5) }}</span></div>

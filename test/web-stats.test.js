@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { entryAt, ladderPoints } from '../src/rank.js';
-import { breakdown, dayOf, duos, smoothPath, summarize } from '../web/stats.js';
+import { breakdown, dayOf, duos, smoothPath, summarize, timeAtTop } from '../web/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -92,4 +92,19 @@ test('smoothPath : passe par les points sans les dépasser', () => {
     // Les points de contrôle entre les deux bouts : la courbe y reste aussi.
     for (const c of [y1, y2]) assert.ok(c >= Math.min(points[i][1], y) - 0.01 && c <= Math.max(points[i][1], y) + 0.01);
   });
+});
+
+test('timeAtTop : le relevé vaut jusqu’au suivant, borné à la période', () => {
+  const samples = [
+    { p: 'A#1', t: 100, l: 500 },
+    { p: 'B#2', t: 200, l: 500 }, // égalité : A garde la tête
+    { p: 'C#3', t: 250, l: 900, m: 1 }, // pic déclaré à la main, pas un relevé
+    { p: 'B#2', t: 300, l: 520 },
+    { p: 'B#2', t: 600, l: 480 }, // B redescend, A reprend la tête sans avoir bougé
+    { p: 'A#1', t: 5000, l: 0 }, // après la période
+  ];
+  assert.deepEqual(timeAtTop(samples, 0, 1000), [{ key: 'A#1', ms: 600 }, { key: 'B#2', ms: 300 }]);
+  assert.deepEqual(timeAtTop(samples, 500, 1000), [{ key: 'A#1', ms: 400 }, { key: 'B#2', ms: 100 }]);
+  assert.deepEqual(timeAtTop(samples, 0, 50), []);
+  assert.deepEqual(timeAtTop([], 0, 1000), []);
 });

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { breakdown } from '../../stats.js';
 import { lpToNextTier, rankLabel } from '../../../src/rank.js';
 import { useSite } from '../useSite.js';
-import { coverage, fr, lpText, nameOf, pct } from '../format.js';
+import { coverage, fr, lpText, nameOf, pct, roles } from '../format.js';
 import Champion from '../components/Champion.vue';
 import Rank from '../components/Rank.vue';
 import MatchList from '../components/MatchList.vue';
@@ -38,7 +38,6 @@ const tiles = computed(() => {
 });
 const hour = new Intl.DateTimeFormat('fr-FR', { timeZone:'Europe/Paris', hourCycle:'h23', hour:'2-digit' });
 const slots = ['Nuit · 0–6 h', 'Matin · 6–12 h', 'Après-midi · 12–18 h', 'Soir · 18–0 h'];
-const roles = { TOP:'Top', JUNGLE:'Jungle', MIDDLE:'Mid', BOTTOM:'ADC', UTILITY:'Support' };
 const groups = computed(() => [
   ['Champion', g => g.c],
   ['Poste', g => roles[g.role]],

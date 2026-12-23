@@ -1,6 +1,6 @@
 import { dayOf, groupBy, summarize } from '../stats.js';
 
-export const tabs = { classement: 'Classement', daily: 'Daily', historique: 'Historique', champions: 'Champions', duel: 'Duel', records: 'Records' };
+export const tabs = { classement: 'Classement', daily: 'Daily', historique: 'Historique', champions: 'Champions', duel: 'Duel', records: 'Records', stats: 'Statistiques' };
 export const columns = { ladder: 'Rang', lp: '± LP', games: 'Parties', winrate: 'Winrate', kda: 'KDA', mvp: 'Note', streak: 'Série' };
 export const championColumns = { games: 'Parties', winrate: 'Winrate', kda: 'KDA', mvp: 'Note' };
 export const ratios = new Set(['winrate', 'kda', 'mvp']);
@@ -50,6 +50,11 @@ export function sortedRows(rows, sort, dir) {
   const bucket = r => r[sort] == null ? 2 : ratios.has(sort) && r.games < minGames ? 1 : 0;
   return [...rows].sort((a, b) => bucket(a) - bucket(b) || dir * (a[sort] - b[sort])
     || (b.ladder ?? -1) - (a.ladder ?? -1));
+}
+
+/** Les premiers sur une mesure. Une valeur nulle ou absente ne fait pas un podium. */
+export function topRows(rows, key, count = 5) {
+  return rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || b.games - a.games).slice(0, count);
 }
 
 export function dailyRows(rows) {

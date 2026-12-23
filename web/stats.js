@@ -118,6 +118,30 @@ export function duos(matches) {
 }
 
 /**
+ * Temps passé en tête du classement entre `from` et `to`, du plus long au plus
+ * court. Un relevé vaut jusqu'au suivant, et à égalité le premier arrivé garde
+ * sa place. Les pics déclarés à la main ne sont pas des relevés : ils sont ignorés.
+ */
+export function timeAtTop(samples, from, to) {
+  const ladder = new Map();
+  const held = new Map();
+  let leader = null;
+  let last = from;
+  const hold = (until) => {
+    if (leader !== null && until > last) held.set(leader, (held.get(leader) ?? 0) + until - last);
+    last = Math.max(last, until);
+  };
+  for (const s of samples.filter((x) => !x.m && x.t <= to).sort((a, b) => a.t - b.t)) {
+    hold(s.t);
+    ladder.set(s.p, s.l);
+    leader ??= s.p;
+    for (const [key, points] of ladder) if (points > ladder.get(leader)) leader = key;
+  }
+  hold(to);
+  return [...held].map(([key, ms]) => ({ key, ms })).sort((a, b) => b.ms - a.ms);
+}
+
+/**
  * Tracé SVG lissé passant par tous les points, triés par x. L'interpolation est
  * monotone : la courbe ne dépasse jamais un point, donc n'invente aucun pic.
  */
