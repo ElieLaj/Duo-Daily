@@ -6,7 +6,7 @@ import { useSite } from '../useSite.js';
 import { dateTime } from '../format.js';
 import Rank from './Rank.vue';
 
-// `hues` : une { color, dash } par ligne quand la page porte déjà la légende.
+// `hues` : une { color, dash } par joueur, quand la page leur attribue une couleur fixe.
 const props = defineProps({ rows: Array, hues: Array });
 const { since } = useSite();
 const hover = ref(null);
@@ -20,7 +20,7 @@ const plot = computed(() => {
   if (!series.length) return '';
   const W = 640;
   const H = 200;
-  const duel = rows.length > 1 || Boolean(props.hues);
+  const duel = rows.length > 1;
   const t0 = Math.min(...series.map((s) => s.points[0].t));
   const t1 = Math.max(...series.map((s) => s.points.at(-1).t));
   for (const s of series) s.points = s.points.map((p, n, { length }) => ({ ...p, x: duel ? (p.t - t0) / (t1 - t0 || 1) : n / (length - 1) }));
@@ -81,8 +81,8 @@ const readings = computed(() => [...plot.value.all].sort((a,b) => b.t - a.t));
   <figure v-if="plot" class="curve panel">
     <figcaption>Évolution du rang</figcaption>
     <p class="hint">{{ plot.duel ? 'Échelle de temps commune' : 'Relevés espacés uniformément' }} · Heure de Paris</p>
-    <div v-for="s in hues ? [] : plot.paths" :key="s.key" class="legend">
-      <b v-if="plot.duel" :style="{ color:plot.colors[s.i] }"><span aria-hidden="true">{{ s.i ? '┄' : '━' }}</span> {{ s.key }}</b>
+    <div v-for="s in plot.paths" :key="s.key" class="legend">
+      <b v-if="plot.duel || hues" :style="{ color:plot.colors[s.i] }"><span aria-hidden="true">{{ !plot.duel ? '●' : plot.dashed(s.i) ? '┄' : '━' }}</span> {{ s.key }}</b>
       {{ dateTime.format(s.points[0].t) }} · {{ position(s.points[0]) }} → {{ dateTime.format(s.points.at(-1).t) }} · {{ position(s.points.at(-1)) }}
     </div>
     <div class="chart">
@@ -99,10 +99,9 @@ const readings = computed(() => [...plot.value.all].sort((a,b) => b.t - a.t));
             </linearGradient>
           </defs>
           <path v-for="l in plot.ticks" :key="l" :d="'M0,' + plot.y(l)*200 + 'H640'" stroke="#354464" stroke-dasharray="4 4"/>
-          <g v-for="s in plot.paths" :key="s.key">
-            <path v-if="plot.paths.length < 3" :d="s.d + 'V200H' + s.points[0].x*640 + 'Z'" :fill="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" opacity=".12" />
-            <path :d="s.d" fill="none" :stroke="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" :stroke-dasharray="plot.dashed(s.i) ? '7 4' : undefined" stroke-width="2.5" />
-          </g>
+          <!-- Toutes les zones d'abord : aucune ne voile la courbe d'un autre joueur. -->
+          <path v-for="s in plot.paths" :key="'zone ' + s.key" :d="s.d + 'V200H' + s.points[0].x*640 + 'Z'" :fill="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" opacity=".12" />
+          <path v-for="s in plot.paths" :key="s.key" :d="s.d" fill="none" :stroke="plot.duel ? plot.colors[s.i] : 'url(#tier-line)'" :stroke-dasharray="plot.duel && plot.dashed(s.i) ? '7 4' : undefined" stroke-width="2.5" />
         </svg>
         <template v-for="s in dots" :key="s.key">
           <i v-if="s.p" class="dot" :style="{ left:s.p.x*100+'%', top:plot.y(s.p.l)*100+'%', background:plot.colors[s.i] }"></i>
