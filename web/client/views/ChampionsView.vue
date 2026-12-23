@@ -19,7 +19,7 @@ const champions = computed(() => {
   <div v-if="champions.length">
     <div class="gallery" role="group" aria-label="Champions les plus joués">
       <a v-for="c in champions.slice(0, 3)" :key="c.key" :href="historyHref(c.key)">
-        <Champion :id="c.key" kind="loading" />
+        <Champion :id="c.key" kind="banner" />
         <strong>{{ data.champions[c.key]?.name ?? c.key }}</strong>
         <span>{{ plural(c.games, 'partie') }}</span>
       </a>

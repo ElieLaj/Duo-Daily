@@ -65,7 +65,7 @@ const lines = computed(() => {
         <thead><tr><th>Joueurs</th><th v-for="(r, i) in contenders" :key="r.key">
           <span v-if="i === 1" class="versus" aria-hidden="true">VS</span>
           <a class="player" :href="playerHref(r.key)">
-            <Champion v-if="r.main" :id="r.main" kind="loading" />
+            <Champion v-if="r.main" :id="r.main" kind="banner" />
             {{ r.key }}
           </a>
         </th></tr></thead>
