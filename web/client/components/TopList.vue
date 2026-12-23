@@ -12,7 +12,8 @@ const { playerHref } = useSite();
     <li v-for="r in rows" :key="r.key">
       <a :href="playerHref(r.key)" :title="r.key">
         <span class="seat">
-          <Champion v-if="r.main" :id="r.main" />
+          <span v-if="r.avatar" class="shield"><img :src="r.avatar" alt=""></span>
+          <Champion v-else-if="r.main" :id="r.main" />
           <span v-else class="champ fallback" aria-hidden="true">{{ r.key.slice(0, 1) }}</span>
           <b v-if="places.has(r.key)"><span class="sr">Classement actuel </span>{{ places.get(r.key) }}</b>
         </span>
