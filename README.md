@@ -257,6 +257,8 @@ Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répond
 
 Le client Vue 3 dans `web/client/` affiche le classement SoloQ, Daily, l'historique, les champions, les duels, les records, les statistiques et les profils. Le serveur Node sert le client compilé par Vite et lit `data/history.sqlite` en lecture seule pour `GET /api/data`. Le conteneur web reste séparé du bot, sans accès à son fichier `.env`.
 
+Un joueur lié par `/link` apparaît avec sa photo Discord sur le podium, dans les classements et sur sa page. Le bot copie la photo dans la base au démarrage, puis chaque jour et à chaque `/link`. Le site la sert lui-même : l'adresse d'origine contient l'identifiant Discord, qui n'est jamais publié. Sans liaison ou sans photo, le champion le plus joué s'affiche. Retirer la liaison retire la photo.
+
 Avec Node 24, depuis la racine du dépôt, exécuter `npm ci --include=dev`, `npm run build:web` puis `npm run start:web`. Ouvrir [le classement local](http://localhost:3013/). Pour le développement, garder le serveur Node actif et lancer `npm run dev:web` dans un second terminal. Vite relaie les appels API au port 3013 ou à la valeur de `PORT` si elle est définie dans les deux terminaux.
 
 Pour limiter le serveur à l'ordinateur local, définir `WEB_HOST=127.0.0.1` dans le terminal qui lance Node. Les liens partagés restent compatibles, par exemple `#vue=historique&periode=7&fr=v` ou `#vue=daily&jour=2026-12-22`. Les tris du classement et de Champions utilisent `tri` et `sens`. Pour ajouter un lien vers Daily au détail Discord des joueurs suivis en SoloQ, renseigner l'adresse HTTPS du site dans `DUO_DAILY_URL` côté bot. Le lien est désactivé par défaut.
@@ -314,6 +316,7 @@ Contrôler aussi le domaine HTTPS, les fichiers JS et CSS et les vues du site. E
 | `src/champemojis.js` | Emojis d'application pour les icônes de champion |
 | `src/champions.js` | Catalogue des champions (noms localisés, icônes) |
 | `src/links.js` | Construction des liens op.gg |
+| `src/avatars.js` | Copie des photos Discord des joueurs liés, pour le site |
 | `src/logger.js` | Journal `logs/bot.log` (avec BOM UTF-8 et rotation) |
 | `src/store.js` | Persistance atomique dans `data/snapshots.json` |
 | `src/history.js` | Archive SQLite des parties et migration du JSON historique |

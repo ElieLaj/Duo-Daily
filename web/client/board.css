@@ -54,6 +54,7 @@ th[aria-sort] button,th button:hover,th[aria-sort] span { color:var(--gold) }
   .board .identity { grid-area:player; width:100% }
   .board .player { gap:8px }
   .board .player .champ { width:34px; height:34px }
+  .board .shield { width:38px; height:43px }
   .board .player-name small { white-space:normal }
   .board .col-ladder { grid-area:rank }
   .board .rank { gap:4px }

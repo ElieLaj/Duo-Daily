@@ -58,6 +58,10 @@
 }
 .medal { width:100px; position:absolute; left:50%; top:1px; transform:translate(-50%,-46%); filter:drop-shadow(0 3px 4px #000b) }
 .place-1 .medal { width:130px; filter:drop-shadow(0 3px 4px #000c) drop-shadow(0 0 12px #ffbd425c) }
+/* Le rang passe sous la photo et dépasse du dessin. */
+.medal.with-photo { width:168px; transform:translate(-50%,-50%); overflow:visible }
+.place-1 .medal.with-photo { width:224px }
+#podium:has(.with-photo) { padding-top:76px }
 .contender::after {
   content:""; position:absolute; left:50%; bottom:1%; width:14px; height:14px;
   transform:translate(-50%,50%) rotate(45deg); background:var(--metal); border:3px solid #151421;
@@ -123,6 +127,9 @@
   .place-1 .rim { height:305px }
   .medal { width:78px }
   .place-1 .medal { width:94px }
+  .medal.with-photo { width:112px }
+  .place-1 .medal.with-photo { width:140px }
+  #podium:has(.with-photo) { padding-top:52px }
   .nick.long { font-size:20px }
   .identityplate .results { display:none }
   .identityplate .rank { gap:4px }
@@ -144,6 +151,9 @@
   .contender::after { height:8px; width:8px; border-width:2px }
   .medal { width:54px }
   .place-1 .medal { width:67px }
+  .medal.with-photo { width:86px }
+  .place-1 .medal.with-photo { width:112px }
+  #podium:has(.with-photo) { padding-top:46px }
   .nick { font-size:clamp(20px,5.5vw,26px) }
   .place-1 .nick { font-size:clamp(26px,7vw,32px) }
   .nick.long { font-size:clamp(14px,3.8vw,20px); line-height:.96 }

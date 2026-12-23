@@ -6,6 +6,7 @@ import { Client, GatewayIntentBits, MessageFlags, Partials, REST, Routes, SlashC
 import cron from 'node-cron';
 
 import { askAi, promptFor } from './ai.js';
+import { refreshAvatars } from './avatars.js';
 import { assertConfig, config } from './config.js';
 import { championEmoji } from './champemojis.js';
 import { getChampion } from './champions.js';
@@ -428,9 +429,10 @@ async function handleLinkCommand(interaction) {
   // La reponse ne mentionne personne : confirmer une liaison ne justifie pas
   // de notifier le membre concerne.
   await interaction.reply({
-    content: `**${player.label}** est désormais lié à <@${membre.id}>, qui sera mentionné dans les annonces.`,
+    content: `**${player.label}** est désormais lié à <@${membre.id}>, qui sera mentionné dans les annonces et dont la photo Discord apparaîtra sur le site.`,
     allowedMentions: { parse: [] },
   });
+  await refreshAvatars(interaction.client);
 }
 
 /**
@@ -626,6 +628,10 @@ async function main() {
         runLiveCheck(client);
         log(`Surveillance des parties toutes les ${config.liveIntervalMin} min`);
       }
+
+      const avatars = () => refreshAvatars(client).catch((err) => log('Photos Discord non relevées :', err.message));
+      avatars();
+      setInterval(avatars, 24 * 60 * 60_000);
 
       if (config.shopAnnounce) {
         scheduleShopAnnouncements(client);

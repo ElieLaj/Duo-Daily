@@ -96,6 +96,8 @@ picture.art img:only-child { max-width:180px; margin:auto }
 .profile { padding:26px; line-height:1.75 }
 .profile .art { width:80%; left:20%; opacity:.65 }
 .profile .rank { font-size:22px; margin:12px 0 }
+.profile:has(.shield) { display:flex; align-items:center; gap:28px }
+.profile .shield { width:150px; height:172px; padding:4px }
 .actions { flex-wrap:wrap; margin-top:16px }
 .tiles { display:grid; grid-template-columns:repeat(8,1fr); margin-top:12px; gap:2px }
 .tiles>div { padding:14px 10px; background:var(--surface) }
@@ -141,6 +143,10 @@ picture.art img:only-child { max-width:180px; margin:auto }
   #duel-table .rank small { display:block; margin:0 }
   .tiles { grid-template-columns:repeat(2,1fr) }
   .profile { padding:16px }
+  /* Les boutons passent sous le blason : à côté, ils s'empilent un par un. */
+  .profile:has(.shield) { display:block }
+  .profile .shield { float:left; width:76px; height:88px; padding:3px; margin:0 16px 44px 0 }
+  .profile .actions { clear:both }
   .profile .art { opacity:.32 }
   .habits { font-size:13px; overflow-wrap:anywhere }
   .habits .champ-cell { flex-wrap:wrap }

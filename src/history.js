@@ -123,6 +123,11 @@ function migrateSchema(db) {
   for (const name of ['pings', 'flash_casts', 'solo_kills', 'control_wards', 'penta_kills', 'scuttles', 'surrender']) {
     if (!columns.has(name)) db.exec(`ALTER TABLE matches ADD COLUMN ${name} INTEGER`);
   }
+  // Photo Discord du membre lié, affichée par le site. Rangée avec la liaison :
+  // la retirer efface aussi la photo.
+  const linkColumns = new Set(db.prepare('PRAGMA table_info(player_links)').all().map((column) => column.name));
+  if (!linkColumns.has('avatar_hash')) db.exec('ALTER TABLE player_links ADD COLUMN avatar_hash TEXT');
+  if (!linkColumns.has('avatar')) db.exec('ALTER TABLE player_links ADD COLUMN avatar BLOB');
   db.prepare('UPDATE matches SET queue_id = ?, queue_type = ? WHERE queue_id IS NULL').run(
     config.queueId,
     config.queue,
@@ -765,6 +770,9 @@ export async function setPlayerLink(playerKey, discordId, linkedBy = null) {
     INSERT INTO player_links (player_key, discord_id, linked_by, linked_at)
     VALUES (?, ?, ?, ?)
     ON CONFLICT (player_key) DO UPDATE SET
+      -- Un autre membre ne garde pas la photo du précédent.
+      avatar_hash = CASE WHEN discord_id = excluded.discord_id THEN avatar_hash END,
+      avatar = CASE WHEN discord_id = excluded.discord_id THEN avatar END,
       discord_id = excluded.discord_id,
       linked_by = excluded.linked_by,
       linked_at = excluded.linked_at
@@ -783,6 +791,19 @@ export async function getPlayerLinks() {
   return new Map(
     db.prepare('SELECT player_key, discord_id FROM player_links').all().map((r) => [r.player_key, r.discord_id]),
   );
+}
+
+/** @returns {Promise<{key: string, discordId: string, hash: string|null}[]>} liaisons et photo déjà relevée. */
+export async function listPlayerAvatars() {
+  const db = await openDatabase();
+  return db.prepare('SELECT player_key AS key, discord_id AS discordId, avatar_hash AS hash FROM player_links').all();
+}
+
+/** Sans effet si la liaison a changé pendant le téléchargement. */
+export async function setPlayerAvatar(playerKey, discordId, hash, image) {
+  const db = await openDatabase();
+  db.prepare('UPDATE player_links SET avatar_hash = ?, avatar = ? WHERE player_key = ? AND discord_id = ?')
+    .run(hash, image, playerKey, discordId);
 }
 
 /** Garde une réponse de l'IA, en attente de votes. */
