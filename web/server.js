@@ -36,16 +36,17 @@ const files = new Map([
   ['/logo.png', ['dist/logo.png', 'image/png']],
   ['/ranks.png', ['dist/ranks.png', 'image/png']],
   ['/robots.txt', ['dist/robots.txt', 'text/plain; charset=utf-8']],
+  ['/Barlow-OFL.txt', ['dist/Barlow-OFL.txt', 'text/plain; charset=utf-8']],
 ]);
 const assets = await fs.readdir(path.join(ROOT, 'dist/assets')).catch((err) => {
   if (err.code !== 'ENOENT') throw err;
   console.warn('[web] Client absent. Lancez npm run build:web ou npm run dev:web.');
   return [];
 });
+const assetTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2' };
 for (const name of assets) {
-  if (!/^[\w.-]+\.(js|css)$/.test(name)) continue;
-  const type = name.endsWith('.js') ? 'text/javascript' : 'text/css';
-  files.set('/assets/' + name, ['dist/assets/' + name, type + '; charset=utf-8']);
+  const ext = name.match(/^[\w.-]+\.(js|css|woff2)$/)?.[1];
+  if (ext) files.set('/assets/' + name, ['dist/assets/' + name, assetTypes[ext]]);
 }
 
 async function buildPayload() {

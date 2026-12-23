@@ -62,8 +62,12 @@ const lines = computed(() => {
     </p>
     <div class="panel">
       <table id="duel-table">
-        <thead><tr><th></th><th v-for="r in contenders" :key="r.key">
-          <a class="player" :href="playerHref(r.key)"><Champion :id="r.main" />{{ r.key }}</a>
+        <thead><tr><th>Joueurs</th><th v-for="(r, i) in contenders" :key="r.key">
+          <span v-if="i === 1" class="versus" aria-hidden="true">VS</span>
+          <a class="player" :href="playerHref(r.key)">
+            <Champion v-if="r.main" :id="r.main" kind="loading" />
+            {{ r.key }}
+          </a>
         </th></tr></thead>
         <tbody>
           <tr v-for="line in lines" :key="line.label">

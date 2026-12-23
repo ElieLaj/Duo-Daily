@@ -1,8 +1,17 @@
 .cards,.groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:14px }
-.card,.profile { position:relative; isolation:isolate; background:linear-gradient(120deg,#16263e,#0b1425); border:1px solid var(--line); border-radius:12px; overflow:hidden; padding:20px; overflow-wrap:anywhere }
-.card { display:flex; flex-direction:column; align-items:start; gap:4px; text-decoration:none; color:var(--text) }
+.card,.profile { position:relative; isolation:isolate; background:linear-gradient(120deg,#16263e,#0b1425); border:1px solid var(--line); border-radius:3px; overflow:hidden; padding:20px; overflow-wrap:anywhere }
+.card {
+  display:flex; flex-direction:column; align-items:start; gap:4px; text-decoration:none; color:var(--text);
+  border-top:2px solid #aa8550; background:linear-gradient(132deg,#3b3024,#101a2d 43%,#0b1425);
+}
+.card::before {
+  content:""; position:absolute; left:22px; top:-5px; width:8px; height:8px;
+  transform:rotate(45deg); background:var(--gold); box-shadow:0 0 12px #ffb540;
+}
 .card:hover { border-color:var(--gold) }
-.card strong { font:700 30px var(--display); color:var(--gold); margin:6px 0 }
+.card strong { font:italic 800 34px var(--display); color:var(--gold); margin:4px 0 }
+.card>span:first-of-type:not(.player-name) { font:700 18px var(--display); text-transform:uppercase; text-shadow:0 1px 5px #000 }
+#daily .board tr:first-child { background:linear-gradient(90deg,#f1c47b22,transparent); box-shadow:inset 3px 0 var(--gold) }
 .card .art,.profile .art { z-index:-1; object-position:50% 20%; mask-image:linear-gradient(90deg,transparent 10%,#000 95%) }
 .card .art { left:auto; right:0; width:56%; opacity:.5 }
 .card small { color:#ced9ee; text-shadow:0 1px 4px #060e18 }
@@ -11,12 +20,34 @@
 .pair a+a::before { content:"+ "; color:var(--muted) }
 #champs td:first-child,#champs th:first-child { padding-left:20px }
 #champs .label { display:none }
+.gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:18px }
+.gallery a,#duel-table .player {
+  position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; align-items:center;
+  justify-content:end; height:clamp(146px,15vw,218px); padding:12px; color:white; text-shadow:0 2px 6px black;
+  text-decoration:none; text-align:center; overflow-wrap:anywhere; background:linear-gradient(135deg,#263855,#101929);
+}
+.gallery a { border:1px solid #515771; border-bottom:2px solid #c39958; border-radius:3px }
+.gallery strong { font:italic 800 28px/1 var(--display); text-transform:uppercase }
+.gallery .art,#duel-table .art {
+  z-index:-1; object-position:50% 20%; mask-image:linear-gradient(black 25%,#0007 65%,transparent);
+}
+.gallery a:is(:hover,:focus-visible),#duel-table .player:is(:hover,:focus-visible) { color:var(--gold); border-color:var(--gold) }
 #duel-table { table-layout:fixed; overflow-wrap:anywhere }
 #duel-table th:first-child { width:23% }
-#duel-table thead th { color:var(--text); font-size:18px }
-#duel-table thead th:nth-child(2) { border-bottom:3px solid var(--blue) }
-#duel-table thead th:nth-child(3) { border-bottom:3px solid var(--loss) }
-#duel-table :is(.rank,.player,.champ-cell) { flex-wrap:wrap; justify-content:center }
+#duel-table thead th { position:relative; color:var(--text); font-size:18px; padding:0 }
+#duel-table thead th:first-child { font:700 17px var(--display); color:var(--muted); text-transform:uppercase }
+.versus {
+  position:absolute; z-index:1; top:42%; left:0; transform:translate(-50%,-50%); pointer-events:none;
+  font:italic 800 34px var(--display); color:var(--gold); text-shadow:0 2px 6px black;
+  padding:4px 13px; background:#090e1dee; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+}
+#duel-table thead th:nth-child(2) { --team:var(--blue) }
+#duel-table thead th:nth-child(3) { --team:var(--loss) }
+#duel-table .player {
+  background:linear-gradient(0deg,color-mix(in srgb,var(--team) 35%,#040812),#040812);
+  border-bottom:3px solid var(--team); height:clamp(138px,14vw,194px); justify-content:end; outline-offset:-4px;
+}
+#duel-table :is(.rank,.champ-cell) { flex-wrap:wrap; justify-content:center }
 #duel-table .best { color:var(--gold); font-weight:700 }
 .profile { padding:26px; line-height:1.75 }
 .profile .art { width:80%; left:20%; opacity:.65 }
@@ -48,13 +79,19 @@
 @media(max-width:760px) {
   #champs,#champs tbody { display:block }
   #champs thead { display:none }
-  #champs tr { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; padding:8px }
-  #champs td:last-child { grid-column:1/-1 }
+  #champs tr { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; padding:6px 8px }
+  #champs td { padding:5px 4px; font-size:14px }
+  #champs td:last-child { grid-column:1; grid-row:2; overflow-wrap:anywhere }
+  #champs td:nth-child(4),#champs td:nth-child(5) { color:var(--muted); font-size:13px }
   #champs .label { display:inline }
   #champs .champ-cell { flex-wrap:wrap; overflow-wrap:anywhere }
   #champs td:first-child { padding-left:6px }
   #duel-table thead th { font-size:15px }
-  #duel-table .player { display:flex; overflow-wrap:anywhere }
+  .gallery { gap:5px }
+  .gallery a,#duel-table .player { padding:8px 4px; font-size:13px }
+  .gallery strong { font-size:19px }
+  #duel-table thead th:first-child { font-size:14px }
+  .versus { padding:4px 7px; font-size:19px }
   #duel-table .rank { gap:3px }
   #duel-table .rank small { display:block; margin:0 }
   .tiles { grid-template-columns:repeat(2,1fr) }

@@ -10,9 +10,9 @@
   grid-template-columns:105px minmax(0,1.3fr) minmax(0,1.2fr) 88px 96px 76px 110px 62px 46px;
 }
 .personal :is(.match,.match-head) { grid-template-columns:105px minmax(0,1.2fr) 88px 96px 76px 110px 62px 46px }
-.match-head { font-size:13px; padding-block:14px; color:var(--muted); font-weight:600 }
-.match { box-shadow:inset 3px 0 var(--win); background:linear-gradient(90deg,#62ddbb0a,transparent 30%) }
-.match.lost { box-shadow:inset 3px 0 var(--loss); background:linear-gradient(90deg,#ff8a930a,transparent 30%) }
+.match-head { padding-block:14px }
+.match { box-shadow:inset 3px 0 var(--win); background:linear-gradient(90deg,#62ddbb15,transparent 45%) }
+.match.lost { box-shadow:inset 3px 0 var(--loss); background:linear-gradient(90deg,#ff8a9315,transparent 45%) }
 .match time { color:var(--muted); font-size:13px }
 .match .champ-cell { overflow-wrap:anywhere }
 .match .score,.match .delta { white-space:nowrap }
