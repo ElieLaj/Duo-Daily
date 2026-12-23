@@ -11,11 +11,14 @@ body::before {
     radial-gradient(ellipse 75% 100% at 50% 0%,#1d3255,#040812)
 }
 .mast::before,.mast::after {
-  content:"";position:absolute;z-index:-1;top:-2%;height:min(520px,65vw);left:8%;width:32%;background:linear-gradient(135deg,#fff9,#fff1 63%,transparent);clip-path:polygon(0 0,7% 0,100% 100%,50% 100%);opacity:.28;pointer-events:none }
+  content:""; position:absolute; z-index:-1; top:-2%; height:min(520px,65vw); left:8%; width:32%;
+  background:linear-gradient(135deg,#fff9,#fff1 63%,transparent); clip-path:polygon(0 0,7% 0,100% 100%,50% 100%);
+  opacity:.09; pointer-events:none;
+}
 .mast::after { left:auto; right:8%; transform:scaleX(-1) }
 body:not(:has(#podium))::before { opacity:.55; mask-image:linear-gradient(black,transparent 85%) }
-body:not(:has(#podium)) .mast::before,body:not(:has(#podium)) .mast::after { opacity:.09 }
-.mast { padding:10px 0 0; position:relative }
+body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
+.mast { padding:10px 0 0; position:relative; overflow-x:clip }
 .mast nav {
   display:grid; grid-template-columns:repeat(3,1fr) clamp(184px,16vw,238px) repeat(3,1fr); gap:8px;
   width:min(1240px,94%); margin:auto; height:120px; align-items:center; position:relative;
@@ -32,15 +35,27 @@ body:not(:has(#podium)) .mast::before,body:not(:has(#podium)) .mast::after { opa
   text-decoration:none; color:#f5f8ff; text-shadow:0 2px 6px black,0 1px 3px #010103; min-height:0;
   height:56%; letter-spacing:.025em;
 }
-.mast nav a[data-tab]:hover,.mast nav a[aria-current] { color:var(--gold) }
-.mast nav a[aria-current]::after {
-  content:""; position:absolute; height:3px; left:10%; right:10%;
+.mast nav a[aria-current],.mast nav a[data-tab]:focus-visible { color:var(--gold) }
+.nav-marker {
+  position:absolute; left:0; top:-2px; height:3px; pointer-events:none;
   background:linear-gradient(90deg,transparent,#ffd281 22%,#ffe8b1 50%,#ffd281 78%,transparent);
-  box-shadow:0 -10px 23px #ffad233b; bottom:-1px;
+  box-shadow:0 -10px 23px #ffad233b;
 }
-.mast nav a[aria-current]::before {
-  content:""; position:absolute; left:calc(50% - 5px); bottom:-5px; width:9px; height:9px;
-  background:var(--gold); border:1px solid #fff1bb; transform:rotate(45deg); box-shadow:0 0 14px #ffb540;
+.nav-marker::before {
+  content:""; position:absolute; left:50%; top:50%; width:9px; height:9px;
+  background:var(--gold); border:1px solid #fff1bb; transform:translate(-50%,-50%) rotate(45deg);
+  box-shadow:0 0 14px #ffb540;
+}
+@media(hover:hover) {
+  .mast nav a[data-tab]:hover { color:var(--gold) }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .nav-marker { transition:transform .34s cubic-bezier(.22,.8,.24,1),width .2s }
+  .mast nav:not(:has([data-tab]:is(:hover,:focus-visible))) .nav-marker { transition-delay:90ms }
+  .mast nav a[data-tab] span { transition:transform .2s,text-shadow .2s }
+  .mast nav a[data-tab]:is(:hover,:focus-visible) span {
+    transform:translateY(-2px); text-shadow:0 0 16px #ffb54099,0 2px 6px black;
+  }
 }
 .mast nav .brand {
   grid-column:4; grid-row:1; align-self:start; display:flex; flex-direction:column; justify-content:start;
@@ -69,8 +84,8 @@ body:not(:has(#podium)) .mast::before,body:not(:has(#podium)) .mast::after { opa
   .mast nav a[data-tab]:nth-of-type(-n+4) { grid-row:2 }
   .mast nav a[data-tab]:nth-of-type(n+5) { grid-row:3 }
   .mast nav::before,.mast nav::after { top:48px; width:30% }
-  .mast nav a[aria-current]::after { bottom:1px }
-  .mast nav a[aria-current]::before { bottom:-2px; width:7px; height:7px }
+  .nav-marker { top:-4px }
+  .nav-marker::before { width:7px; height:7px }
 }
 @media(max-width:660px) {
   body::before { height:435px }

@@ -3,6 +3,7 @@ import { computed, watchEffect } from 'vue';
 import { tabs } from './model.js';
 import { dateOnly, dateTime, nameOf, plural } from './format.js';
 import { provideSite } from './useSite.js';
+import { useHighlight } from './useHighlight.js';
 import HistoryView from './views/HistoryView.vue';
 import Board from './components/Board.vue';
 import Podium from './components/Podium.vue';
@@ -14,6 +15,14 @@ import Records from './components/Records.vue';
 
 const { data, games, rows, route, player, href, follow, go, load, loading, error } = provideSite();
 const tab = computed(() => route.value?.tab);
+const { origin: nav, box: marker, events: tabEvents } = useHighlight(
+  root => root.querySelector(`[data-tab="${tab.value}"]`)
+);
+const markerStyle = computed(() => {
+  if (!marker.value) return;
+  const { x, y, width, height } = marker.value;
+  return { width: width * 0.8 + 'px', transform: `translate(${x}px, ${y + height}px) translateX(-50%)` };
+});
 const ranking = computed(() => tab.value === 'classement');
 const boardRows = computed(() => rows.value.filter(r => r.current || r.games));
 const title = computed(() => tab.value === 'joueur' ? nameOf(player.value.key) : tabs[tab.value]);
@@ -30,14 +39,17 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
 <template>
   <div @click="follow">
     <header class="mast">
-      <nav aria-label="Vues">
+      <nav ref="nav" aria-label="Vues">
         <a class="brand" href="#" aria-label="Duo Daily, classement">
           <img src="/logo.png" width="156" height="100" alt="">
           <b>DUO <i>DAILY</i></b>
         </a>
         <template v-if="data">
           <a v-for="(label, key) in tabs" :key="key" :data-tab="key" :aria-current="key === tab ? 'page' : undefined"
-             :href="href({ vue: key === 'classement' ? '' : key, joueur: '' })">{{ label }}</a>
+             :href="href({ vue: key === 'classement' ? '' : key, joueur: '' })" v-on="tabEvents">
+            <span>{{ label }}</span>
+          </a>
+          <span v-if="marker" :key="marker.containerWidth" aria-hidden="true" class="nav-marker" :style="markerStyle"></span>
         </template>
       </nav>
     </header>

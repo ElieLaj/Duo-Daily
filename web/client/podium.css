@@ -1,4 +1,22 @@
 .stage { margin-bottom:4px }
+.spotlights {
+  position:absolute; inset:-24px 0 auto; height:clamp(580px,52vw,900px); overflow:hidden;
+  z-index:-1; pointer-events:none; mask-image:linear-gradient(black 66%,transparent);
+}
+.spotlights i {
+  --beam-width:clamp(90px,18vw,315px);
+  position:absolute; top:0; width:var(--beam-width); margin-left:calc(var(--beam-width) / -2);
+  transform-origin:50% 0; transform:rotate(-32deg); opacity:.26;
+  clip-path:polygon(43% 0,57% 0,100% 100%,0 100%);
+  background:linear-gradient(180deg,#fff9,#ffdee672 48%,#ff998800);
+}
+.spotlights i:last-child { transform:rotate(32deg); background:linear-gradient(180deg,#fff9,#d4eaff72 48%,#669fff00) }
+.spotlights.aimed i { opacity:.48 }
+.contender::before {
+  content:""; position:absolute; inset:-20% -9px; z-index:-1; pointer-events:none; opacity:0;
+  background:radial-gradient(ellipse 50% 37% at 50% 38%,var(--metal),transparent);
+}
+.contender:is(:hover,:focus-visible)::before { opacity:.48 }
 #podium {
   width:min(860px,78vw); margin:0 auto; display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1.16fr) minmax(0,1fr); gap:clamp(16px,1.75vw,26px);
@@ -79,6 +97,9 @@
 }
 .portrait .art + .initial { display:none }
 @media(prefers-reduced-motion:no-preference) {
+  .spotlights i { transition:transform .48s cubic-bezier(.22,.75,.22,1),opacity .3s }
+  .spotlights:not(.aimed) i { transition-delay:85ms }
+  .contender::before { transition:opacity .28s }
   .contender { animation:podium-in .36s ease-out; transition:transform .22s }
   .contender:is(:hover,:focus-visible) { transform:translateY(-5px) }
   .portrait .art { transition:transform .35s }
@@ -110,6 +131,9 @@
   .identityplate { bottom:11%; gap:6px }
 }
 @media(max-width:660px) {
+  .spotlights { height:435px }
+  .spotlights i { transform:rotate(-21deg) scaleY(.65) }
+  .spotlights i:last-child { transform:rotate(21deg) scaleY(.65) }
   #podium { gap:6px; padding-top:27px }
   .contender { --edge:9px }
   .contender.place-2,.contender.place-3 { margin-bottom:7px }
