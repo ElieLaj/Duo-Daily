@@ -158,7 +158,10 @@ un membre Discord via `/link`, ce membre est mentionné dans la célébration.
 `data/snapshots.json` reste l'état courant lisible et le point de comparaison du
 résumé. En parallèle, `data/history.sqlite` conserve une ligne par joueur et par
 partie : champion, K/D/A, CS, durée, résultat, horodatage, rang relevé et
-variation de LP lorsqu'elle a pu être mesurée.
+variation de LP lorsqu'elle a pu être mesurée. S'y ajoutent les compteurs de la
+page Statistiques du site : pings, Flash lancés, solo kills, control wards
+placées, pentakills, carapateurs et fin par abandon. Ils restent vides pour les
+parties archivées avant leur ajout, et le site ne compte alors que les autres.
 
 La clé `(joueur, match)` empêche les doublons après un redémarrage. La base est
 écrite avant que le curseur JSON avance : une coupure entre les deux écritures

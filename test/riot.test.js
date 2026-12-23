@@ -54,3 +54,31 @@ test('sans teamPosition, la composition garde l ordre du JSON', () => {
   assert.deepEqual(vu.composition.allies, ['Nami', 'Ornn', 'Ashe', 'JarvanIV', 'Ahri']);
   assert.equal(vu.composition.adverses.length, 5);
 });
+
+test('compteurs : pings additionnés, Flash lu dans le bon emplacement', () => {
+  const vu = (extra) => extractMatchResult({
+    metadata: { matchId: 'EUW1_compteurs' },
+    info: { participants: [{ ...joueur('moi', 100, 'TOP', 'Ornn'), ...extra }, joueur('lui', 200, 'TOP', 'Gnar')] },
+  }, 'moi');
+
+  const partie = vu({
+    onMyWayPings: 12, enemyMissingPings: 30, nouveauPings: 1,
+    summoner1Id: 12, summoner1Casts: 5, summoner2Id: 4, summoner2Casts: 7,
+    challenges: { soloKills: 3, scuttleCrabKills: 2 },
+    detectorWardsPlaced: 6, pentaKills: 1, gameEndedInSurrender: true,
+  });
+  assert.equal(partie.pings, 43);
+  assert.equal(partie.flashCasts, 7);
+  assert.equal(partie.soloKills, 3);
+  assert.equal(partie.scuttles, 2);
+  assert.equal(partie.controlWards, 6);
+  assert.equal(partie.pentaKills, 1);
+  assert.equal(partie.surrender, true);
+
+  // Sans Flash, zéro lancer. Sans donnée, inconnu : jamais zéro.
+  assert.equal(vu({ summoner1Id: 12, summoner1Casts: 5, summoner2Id: 14, summoner2Casts: 2 }).flashCasts, 0);
+  const vide = vu({});
+  for (const champ of ['pings', 'flashCasts', 'soloKills', 'controlWards', 'pentaKills', 'scuttles', 'surrender']) {
+    assert.equal(vide[champ], null, champ);
+  }
+});

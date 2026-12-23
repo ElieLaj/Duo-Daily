@@ -66,15 +66,18 @@ async function buildPayload() {
     // Le bot migre les anciennes archives à son prochain démarrage.
     // Le lecteur web doit aussi pouvoir afficher une copie antérieure.
     const columns = new Set(db.prepare('PRAGMA table_info(matches)').all().map(row => row.name));
+    const optional = (name, alias) => `${columns.has(name) ? name : 'NULL'} AS ${alias}`;
     matches = db.prepare(`
       SELECT player_key AS p, player_label AS label, match_id AS id, ended_at AS t,
              champion_name AS c, kills AS k, deaths AS d, assists AS a, cs,
              duration_sec AS dur, win AS w, lp_delta_games AS lpn,
              -- Au-delà de 100 LP par partie, c'est un reset de saison, pas un gain.
              CASE WHEN ABS(lp_delta) <= 100 * lp_delta_games THEN lp_delta END AS lp,
-             ${columns.has('mvp_score') ? 'mvp_score' : 'NULL'} AS mvp,
-             ${columns.has('role') ? 'role' : 'NULL'} AS role,
-             ${columns.has('duo_with') ? 'duo_with' : 'NULL'} AS duo
+             ${optional('mvp_score', 'mvp')}, ${optional('role', 'role')}, ${optional('duo_with', 'duo')},
+             ${optional('pings', 'pings')}, ${optional('flash_casts', 'flash')},
+             ${optional('solo_kills', 'solo')}, ${optional('control_wards', 'wards')},
+             ${optional('penta_kills', 'penta')}, ${optional('scuttles', 'crabs')},
+             ${optional('surrender', 'ff')}
       FROM matches
       WHERE queue_id = ? AND ended_at >= ? AND win IS NOT NULL AND COALESCE(remake, 0) = 0
       ORDER BY ended_at ASC

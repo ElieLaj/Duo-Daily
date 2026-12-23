@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { breakdown, timeAtTop } from '../../stats.js';
+import { breakdown, tally, timeAtTop } from '../../stats.js';
 import { minGames, sortedRows, topRows } from '../model.js';
-import { fr, nameOf, num, pct, plural, roles, timeSpan } from '../format.js';
+import { dateOnly, fr, nameOf, num, pct, plural, roles, timeSpan } from '../format.js';
 import { useSite } from '../useSite.js';
 import Champion from '../components/Champion.vue';
 import RankCurve from '../components/RankCurve.vue';
@@ -41,6 +41,22 @@ const throne = computed(() => {
     .map(({ key, ms }) => ({ ...byKey.get(key), held: ms / 1000 }));
 });
 
+// Compteurs ajoutés au bot après coup : les parties plus anciennes n'en ont pas.
+const counted = computed(() => games.value.filter(g => g.pings != null).length);
+const counters = computed(() => {
+  if (!counted.value) return {};
+  const top = valueOf => topRows(played.value.map(r => ({ ...r, ...tally(r.list, valueOf) })), 'total');
+  return {
+    pings: top(g => g.pings),
+    flash: top(g => g.flash),
+    solo: top(g => g.solo),
+    wards: top(g => g.wards),
+    ff: top(g => g.ff == null ? null : Number(!g.w && g.ff)),
+    crabs: tally(games.value, g => g.crabs),
+    penta: games.value.findLast(g => g.penta > 0),
+  };
+});
+
 // Une partie jouée à deux compte une fois. Le temps de jeu reste individuel.
 const totals = computed(() => {
   const count = list => new Set(list.map(g => g.id)).size;
@@ -72,7 +88,10 @@ function toggle(key) {
 
 <template>
   <template v-if="played.length">
-    <p class="hint">La pastille indique la place actuelle au classement. KDA et CS / min à partir de {{ minGames }} parties.</p>
+    <p class="hint">
+      La pastille indique la place actuelle au classement. KDA et CS / min à partir de {{ minGames }} parties.
+      <template v-if="counted && counted < games.length">Pings, Flash, solo kills, wards, FF, pentakills et carapateurs ne sont relevés que depuis peu : chaque total indique le nombre de parties comptées.</template>
+    </p>
     <div class="stats">
       <div class="panel stat">
         <h2>KDA</h2>
@@ -100,7 +119,7 @@ function toggle(key) {
         </ul>
       </div>
 
-      <div v-if="widest?.pool.length" class="panel stat pool">
+      <div v-if="widest?.pool.length" class="panel stat pool" :class="{ full: counters.penta }">
         <h2>La plus grande champion pool</h2>
         <p><a :href="playerHref(widest.key)">{{ nameOf(widest.key) }}</a> avec {{ plural(widest.pool.length, 'champion') }}</p>
         <ul>
@@ -111,6 +130,12 @@ function toggle(key) {
           </li>
         </ul>
       </div>
+      <a v-if="counters.penta" class="card stat trick" :href="playerHref(counters.penta.p)">
+        <Champion :id="counters.penta.c" kind="loading" />
+        <h2>Dernier pentakill</h2>
+        <strong>{{ nameOf(counters.penta.p) }}</strong>
+        <b>Le {{ dateOnly.format(counters.penta.t) }}<template v-if="counters.penta.c"> avec {{ championName(counters.penta.c) }}</template></b>
+      </a>
       <a v-if="oneTrick" class="card stat trick" :href="historyHref(oneTrick.pick.id, oneTrick.key)">
         <Champion :id="oneTrick.pick.id" kind="loading" />
         <h2>Le one trick pony</h2>
@@ -128,10 +153,34 @@ function toggle(key) {
         </ol>
       </div>
 
+      <template v-if="counted">
+        <div class="panel stat half">
+          <h2>Accro aux pings</h2>
+          <TopList :rows="counters.pings" :value="r => num(r.total)" :places="places" empty="Aucun ping, un miracle." />
+        </div>
+        <div class="panel stat half">
+          <h2>Flash</h2>
+          <TopList :rows="counters.flash" :value="r => num(r.total)" :places="places" empty="Aucun Flash lancé." />
+        </div>
+        <div class="panel stat half">
+          <h2>Solo kills</h2>
+          <TopList :rows="counters.solo" :value="r => num(r.total)" :places="places" empty="Aucun solo kill." />
+        </div>
+      </template>
       <div class="panel stat half">
         <h2>Le plus de temps dans la Faille</h2>
         <TopList :rows="topRows(played, 'seconds')" :value="r => timeSpan(r.seconds)" :places="places" empty="Durées inconnues." />
       </div>
+      <template v-if="counted">
+        <div class="panel stat half">
+          <h2>Le plus de control wards placées</h2>
+          <TopList :rows="counters.wards" :value="r => num(r.total)" :places="places" empty="Aucune control ward placée." />
+        </div>
+        <div class="panel stat half">
+          <h2>Le plus de parties perdues par FF</h2>
+          <TopList :rows="counters.ff" :value="r => num(r.total)" :places="places" empty="Aucune défaite par FF." />
+        </div>
+      </template>
       <div class="panel stat half">
         <h2>La plus longue winstreak</h2>
         <TopList :rows="topRows(played, 'bestWin')" :value="r => r.bestWin + ' V'" :places="places" empty="Aucune victoire sur cette période." />
@@ -149,6 +198,10 @@ function toggle(key) {
           <div><dt>{{ totals.losses > 1 ? 'Défaites' : 'Défaite' }}</dt><dd class="figure">{{ num(totals.losses) }}</dd></div>
           <div><dt>De jeu</dt><dd class="figure">{{ timeSpan(totals.seconds) }}</dd></div>
         </dl>
+      </div>
+      <div v-if="counted" class="panel stat half crabs">
+        <h2>Adieu Jean-Michel</h2>
+        <p><b class="figure">{{ num(counters.crabs.total) }}</b> {{ counters.crabs.total > 1 ? 'carapateurs tués' : 'carapateur tué' }} en {{ plural(counters.crabs.games, 'partie') }}</p>
       </div>
     </div>
 

@@ -132,6 +132,29 @@ function composition(participants, teamId) {
   return { allies: camp(true), adverses: camp(false) };
 }
 
+const FLASH = 4; // identifiant du sort d'invocateur
+
+/**
+ * Compteurs de la page Statistiques du site. null quand Riot n'envoie pas le
+ * champ (vieille partie, bloc `challenges` absent) : inconnu n'est pas zéro.
+ */
+function compteurs(me) {
+  // Riot ajoute et renomme des pings au fil des patchs : on additionne tout ce
+  // qui en porte le nom plutôt qu'une liste vite périmée.
+  const pings = Object.keys(me).filter((k) => k.endsWith('Pings') && Number.isFinite(me[k]));
+  const flash = [1, 2].find((n) => me[`summoner${n}Id`] === FLASH);
+  return {
+    pings: pings.length ? pings.reduce((total, k) => total + me[k], 0) : null,
+    // Partie jouée sans Flash : zéro lancer, et non une valeur inconnue.
+    flashCasts: flash ? me[`summoner${flash}Casts`] ?? null : me.summoner1Id == null ? null : 0,
+    soloKills: me.challenges?.soloKills ?? null,
+    controlWards: me.detectorWardsPlaced ?? null,
+    pentaKills: me.pentaKills ?? null,
+    scuttles: me.challenges?.scuttleCrabKills ?? null,
+    surrender: me.gameEndedInSurrender ?? null,
+  };
+}
+
 /** Extrait le résultat d'une partie pour un joueur depuis les données brutes. */
 export function extractMatchResult(match, puuid) {
   const me = match?.info?.participants?.find((p) => p.puuid === puuid);
@@ -143,6 +166,7 @@ export function extractMatchResult(match, puuid) {
     endedAt: match.info.gameEndTimestamp ?? match.info.gameStartTimestamp ?? null,
     role: me.teamPosition || me.individualPosition || null,
     visionScore: me.visionScore ?? null,
+    ...compteurs(me),
     championName: me.championName ?? null,
     kills: me.kills ?? 0,
     deaths: me.deaths ?? 0,

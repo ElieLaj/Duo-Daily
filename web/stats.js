@@ -1,6 +1,7 @@
 /**
  * Agrégats du site, sans dépendance au navigateur pour rester testables.
- * Une partie : { p, id, t, c, k, d, a, cs, dur, w, lp, mvp, role, duo }.
+ * Une partie : { p, id, t, c, k, d, a, cs, dur, w, lp, mvp, role, duo }, plus les
+ * compteurs { pings, flash, solo, wards, penta, crabs, ff }, nuls avant leur suivi.
  */
 
 const PARIS_DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
@@ -115,6 +116,15 @@ export function duos(matches) {
     }
   }
   return [...pairs.values()].sort((a, b) => b.games - a.games || b.wins - a.wins);
+}
+
+/**
+ * Total d'un compteur sur les seules parties où il a été relevé, avec leur
+ * nombre : rapporter les pings de 5 parties à 300 jouées tromperait le lecteur.
+ */
+export function tally(games, valueOf) {
+  const values = games.map(valueOf).filter((v) => v != null);
+  return { games: values.length, total: values.reduce((sum, v) => sum + v, 0) };
 }
 
 /**

@@ -3,6 +3,8 @@
 .stat.half { grid-column:span 6 }
 .stat.pool { grid-column:span 7 }
 .stat.trick { grid-column:span 5 }
+.stat.full { grid-column:span 12 }
+.stat.full~.trick { grid-column:span 6 }
 .stat h2 { margin:0 0 16px; font-size:24px }
 .stat h3 { margin:0 0 8px; font:700 17px/1 var(--display); color:var(--gold); text-transform:uppercase; letter-spacing:.06em }
 .figure { font:italic 800 42px/1 var(--display); color:var(--text) }
@@ -52,6 +54,9 @@
 .totals>div:last-child { grid-column:1/-1 }
 .totals dt { font:700 16px/1 var(--display); color:var(--gold); text-transform:uppercase; letter-spacing:.06em }
 .totals dd { margin:0 }
+.crabs { display:flex; flex-direction:column }
+.crabs p { margin:auto; text-align:center; font-size:17px }
+.crabs .figure { display:block; margin-bottom:8px; color:var(--gold) }
 .picks { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
 .pick { gap:9px }
 .pick i { width:18px; flex:none }
@@ -68,7 +73,7 @@
   .top.wide { grid-template-columns:repeat(3,minmax(0,1fr)) }
 }
 @media(max-width:760px) {
-  .stat:is(.half,.pool,.trick) { grid-column:span 12 }
+  .stat:is(.half,.pool,.trick),.stat.full~.trick { grid-column:span 12 }
   .stat { padding:16px 14px }
   .stat h2 { font-size:22px }
 }
