@@ -10,6 +10,7 @@ import Champion from './components/Champion.vue';
 import Podium from './components/Podium.vue';
 import DailyView from './views/DailyView.vue';
 import ChampionsView from './views/ChampionsView.vue';
+import StatsView from './views/StatsView.vue';
 import DuelView from './views/DuelView.vue';
 import PlayerView from './views/PlayerView.vue';
 import Records from './components/Records.vue';
@@ -27,7 +28,7 @@ const markerStyle = computed(() => {
 });
 const ranking = computed(() => tab.value === 'classement');
 // En début de saison, ces vues n'ont rien à montrer : un seul message remplace filtres et tableaux vides.
-const waiting = computed(() => !data.value?.matches.length && ['daily','historique','champions','records'].includes(tab.value));
+const waiting = computed(() => !data.value?.matches.length && ['daily','historique','champions','records','stats'].includes(tab.value));
 const boardRows = computed(() => rows.value.filter(r => r.current || r.games));
 const leader = computed(() => data.value && sortedRows(rows.value.filter(r => r.current), 'ladder', -1)[0]);
 const title = computed(() => tab.value === 'joueur' ? nameOf(player.value.key) : tabs[tab.value]);
@@ -104,6 +105,7 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
           <ChampionsView v-else-if="tab === 'champions'" />
           <DuelView v-else-if="tab === 'duel'" />
           <Records v-else-if="tab === 'records'" :rows="rows" />
+          <StatsView v-else-if="tab === 'stats'" />
           <PlayerView v-else :key="player.key" :row="player" />
         </section>
       </template>
@@ -111,7 +113,7 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
     <!-- Affiché avant les données, il occuperait le haut de la page puis sauterait en bas. -->
     <footer v-if="data || error" class="wrap">
       <p v-if="data" class="updated" :class="{ stale: error }">Mis à jour à {{ dateTime.format(data.generatedAt).slice(-5) }}</p>
-      Les ratios du classement et du duel départagent les joueurs à partir de 10 parties. Les records de LP exigent au moins 95 % de parties mesurées.
+      Les ratios du classement, du duel et des statistiques départagent les joueurs à partir de 10 parties. Les records de LP exigent au moins 95 % de parties mesurées.
       Les totaux du groupe comptent chaque match une fois et cumulent le temps individuel des joueurs suivis.
       L’historique présente une ligne par joueur et par partie.
       <br>Duo Daily n’est pas approuvé par Riot Games et ne reflète ni les opinions ni les avis de Riot Games ou de toute personne impliquée officiellement dans la production ou la gestion de League of Legends.

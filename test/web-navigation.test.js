@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyRows, filteredGames, link, lpTracked, parseRoute, playerRows, singleRecord, sortedRows } from '../web/client/model.js';
+import { timeSpan } from '../web/client/format.js';
+import { dailyRows, filteredGames, link, lpTracked, parseRoute, playerRows, singleRecord, sortedRows, topRows } from '../web/client/model.js';
 
 const key = 'Nom composé#EUW';
 const data = {
@@ -70,4 +71,14 @@ test('record sur une partie : la plus récente l’emporte, une partie en duo ne
   const duo = [{ id: 'm2', p: key, mvp: 10 }, { id: 'm2', p: 'B#2', mvp: 10 }];
   assert.deepEqual(singleRecord([old, ...duo, { id: 'm3', mvp: 4 }, { id: 'm4', mvp: null }], 'mvp'), { game: duo[1], ties: 2 });
   assert.equal(singleRecord([{ id: 'm1', mvp: null }], 'mvp').game, undefined);
+});
+
+test('statistiques : vue partageable, tops sans valeur nulle ni inconnue', () => {
+  assert.equal(parseRoute('#vue=stats&periode=30', data).tab, 'stats');
+  const [a, b, c, d] = [{ kda: 3, games: 10 }, { kda: 3, games: 40 }, { kda: null, games: 0 }, { kda: 0, games: 12 }];
+  assert.deepEqual(topRows([a, b, c, d], 'kda'), [b, a]);
+  assert.deepEqual(topRows([a, b], 'kda', 1), [b]);
+  assert.equal(timeSpan(6 * 86400 + 12 * 3600 + 18 * 60), '6\u00a0j 12\u00a0h 18\u00a0min');
+  assert.equal(timeSpan(2 * 86400 + 59), '2\u00a0j 0\u00a0h 0\u00a0min');
+  assert.equal(timeSpan(45 * 60), '45\u00a0min');
 });

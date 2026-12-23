@@ -26,7 +26,8 @@ body:not(:has(#podium)) .backdrop { opacity:.55; mask-image:linear-gradient(blac
 body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
 .mast { padding:10px 0 0; position:relative; overflow-x:clip }
 .mast nav {
-  display:grid; grid-template-columns:repeat(3,1fr) clamp(184px,16vw,238px) repeat(3,1fr); gap:8px;
+  /* Trois vues à gauche, quatre à droite : 36 parts de chaque côté gardent le logo au centre. */
+  display:grid; grid-template-columns:repeat(3,12fr) clamp(184px,16vw,238px) 10fr 6fr 8fr 12fr;
   width:min(1240px,94%); margin:auto; height:120px; align-items:center; position:relative;
 }
 .mast nav::before,.mast nav::after {
@@ -76,19 +77,22 @@ body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
 .brand i { color:var(--gold) }
 
 @media(max-width:1100px) {
-  .mast nav { grid-template-columns:repeat(3,1fr) 155px repeat(3,1fr); gap:3px }
+  .mast nav { grid-template-columns:repeat(3,12fr) 155px 10fr 6fr 8fr 12fr }
   .mast nav a { font-size:17px }
   .mast nav::before,.mast nav::after { width:calc(50% - 82px) }
 }
 @media(max-width:850px) {
   .mast { background:linear-gradient(180deg,#04081226,#0408128a 64%,#04081255 92%,transparent) }
-  .mast nav { grid-template-columns:repeat(3,1fr); grid-template-rows:92px 44px 44px; height:auto; gap:0; max-width:540px }
-  .mast nav .brand { grid-column:2; height:86px }
+  .mast nav { grid-template-columns:repeat(36,minmax(0,1fr)); grid-template-rows:92px 44px 44px; height:auto; max-width:540px }
+  .mast nav .brand { grid-column:1/-1; justify-self:center; height:86px }
   .brand img { width:105px; height:70px }
   .brand b { font-size:30px; margin-top:-19px; -webkit-text-stroke-width:5px }
   .mast nav a { height:44px }
-  .mast nav a[data-tab]:nth-of-type(-n+4) { grid-row:2 }
-  .mast nav a[data-tab]:nth-of-type(n+5) { grid-row:3 }
+  .mast nav a[data-tab]:nth-of-type(-n+4) { grid-row:2; grid-column:span 12 }
+  .mast nav a[data-tab]:nth-of-type(n+5) { grid-row:3; grid-column:span 10 }
+  .mast nav a[data-tab]:nth-of-type(6) { grid-column:span 6 }
+  .mast nav a[data-tab]:nth-of-type(7) { grid-column:span 8 }
+  .mast nav a[data-tab]:nth-of-type(8) { grid-column:span 12 }
   .mast nav::before,.mast nav::after { top:48px; width:30% }
   .nav-marker { top:-4px }
   .nav-marker::before { width:7px; height:7px }

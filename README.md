@@ -252,7 +252,7 @@ Logs : `docker logs -f bot-elo`. Mentionner le bot dans un salon le fait répond
 
 ### Site de classement
 
-Le client Vue 3 dans `web/client/` affiche le classement SoloQ, Daily, l'historique, les champions, les duels, les records et les profils. Le serveur Node sert le client compilé par Vite et lit `data/history.sqlite` en lecture seule pour `GET /api/data`. Le conteneur web reste séparé du bot, sans accès à son fichier `.env`.
+Le client Vue 3 dans `web/client/` affiche le classement SoloQ, Daily, l'historique, les champions, les duels, les records, les statistiques et les profils. Le serveur Node sert le client compilé par Vite et lit `data/history.sqlite` en lecture seule pour `GET /api/data`. Le conteneur web reste séparé du bot, sans accès à son fichier `.env`.
 
 Avec Node 24, depuis la racine du dépôt, exécuter `npm ci --include=dev`, `npm run build:web` puis `npm run start:web`. Ouvrir [le classement local](http://localhost:3013/). Pour le développement, garder le serveur Node actif et lancer `npm run dev:web` dans un second terminal. Vite relaie les appels API au port 3013 ou à la valeur de `PORT` si elle est définie dans les deux terminaux.
 
