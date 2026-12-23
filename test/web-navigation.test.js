@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { timeSpan } from '../web/client/format.js';
-import { dailyRows, filteredGames, link, lpTracked, parseRoute, playerRows, singleRecord, sortedRows, topRows } from '../web/client/model.js';
+import { dailyRows, filteredGames, link, lpTracked, parseRoute, playerRows, seasonData, singleRecord, sortedRows, topRows } from '../web/client/model.js';
 
 const key = 'Nom composé#EUW';
 const data = {
@@ -55,6 +55,20 @@ test('champions : même tri que les joueurs, sans rang, à égalité le plus jou
   const [most, tied, best, rare] = [[90, .5], [40, .5], [12, .7], [2, 1]].map(([games, winrate]) => ({ games, winrate }));
   assert.deepEqual(sortedRows([most, tied, best, rare], 'winrate', -1), [best, most, tied, rare]);
   assert.deepEqual(sortedRows([most, tied, best, rare], 'games', 1), [rare, best, tied, most]);
+});
+
+test('reset : la saison et l’année 2026 se partagent l’historique, sans changement avant', () => {
+  const old = { p: key, t: 99 };
+  const fresh = { p: 'B#2', t: 100 };
+  const peak = { p: key, t: 150, m: 1 };
+  const all = { ...data, seasonStart: 100, matches: [old, fresh], samples: [old, fresh, peak] };
+  const [now, past] = [seasonData(all, false), seasonData(all, true)];
+  assert.deepEqual([now.matches, now.samples, now.players.map(p => p.key)], [[fresh], [fresh], ['B#2']]);
+  assert.deepEqual([past.matches, past.samples, past.players.map(p => p.key)], [[old], [old, peak], [key]]);
+  assert.deepEqual([now.seasonStart, now.past, past.seasonStart, past.past], [100, false, null, 100]);
+  assert.equal(parseRoute('#periode=2026', past).period, 2026);
+  assert.equal(seasonData(data, true), data);
+  assert.equal(parseRoute('#periode=2026', data).period, 0);
 });
 
 test('Daily : rang de fin de journée à Paris, pic manuel exclu du rang et pertes devant LP inconnus', () => {

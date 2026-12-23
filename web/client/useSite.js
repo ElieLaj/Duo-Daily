@@ -1,13 +1,15 @@
 import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, shallowRef } from 'vue';
 import { dayOf } from '../stats.js';
-import { link, parseRoute, playerRows } from './model.js';
+import { link, parseRoute, playerRows, seasonData } from './model.js';
 
 const site = Symbol('Duo Daily');
 export const useSite = () => inject(site);
 
 export function provideSite() {
-  const data = shallowRef(null);
+  const all = shallowRef(null);
   const hash = ref(location.hash);
+  const past = computed(() => new URLSearchParams(hash.value.slice(1)).get('periode') === '2026');
+  const data = computed(() => all.value && seasonData(all.value, past.value));
   const now = ref(Date.now());
   const loading = ref(false);
   const error = ref(false);
@@ -15,7 +17,7 @@ export function provideSite() {
   const route = computed(() => data.value && parseRoute(hash.value, data.value));
   const day = computed(() => route.value.tab === 'daily'
     ? route.value.day || data.value.matches.at(-1)?.day || dayOf(now.value) : '');
-  const since = computed(() => route.value.period ? now.value - route.value.period * 864e5 : 0);
+  const since = computed(() => route.value.period && !data.value.past ? now.value - route.value.period * 864e5 : 0);
   const games = computed(() => data.value.matches.filter(g => day.value ? g.day === day.value : g.t >= since.value));
   const rows = computed(() => playerRows(data.value, games.value, day.value));
   const player = computed(() => rows.value.find(r => r.key === route.value.player));
@@ -70,11 +72,11 @@ export function provideSite() {
       const res = await fetch('/api/data', { signal: AbortSignal.timeout(45000) });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const payload = await res.json();
-      const first = !data.value;
+      const first = !all.value;
       now.value = Date.now();
-      if (payload.generatedAt !== data.value?.generatedAt) {
+      if (payload.generatedAt !== all.value?.generatedAt) {
         for (const g of payload.matches) g.day = dayOf(g.t);
-        data.value = payload;
+        all.value = payload;
       }
       error.value = now.value - payload.generatedAt > 240000;
       if (first) await restore();

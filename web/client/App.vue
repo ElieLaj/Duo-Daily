@@ -38,6 +38,14 @@ const markerStyle = computed(() => {
 const ranking = computed(() => tab.value === 'classement');
 // En début de saison, ces vues n'ont rien à montrer : un seul message remplace filtres et tableaux vides.
 const waiting = computed(() => !data.value?.matches.length && ['daily','historique','champions','records','stats'].includes(tab.value));
+const season = computed(() => data.value?.past ? 'Année 2026'
+  : data.value?.seasonStart ? 'Saison du ' + dateOnly.format(data.value.seasonStart) : '');
+// Daily a déjà ses dates, et une saison sans partie n'a rien à filtrer.
+const periods = computed(() => {
+  const all = tab.value !== 'daily' && !waiting.value;
+  return [[0, season.value ? 'Saison' : 'Tout'], all && [30, '30 jours'], all && [7, '7 jours'], season.value && [2026, '2026']].filter(Boolean);
+});
+const period = computed(() => periods.value.some(([p]) => p === route.value.period) ? route.value.period : 0);
 const boardRows = computed(() => rows.value.filter(r => r.current || r.games));
 const leader = computed(() => data.value && sortedRows(rows.value.filter(r => r.current), 'ladder', -1)[0]);
 const title = computed(() => tab.value === 'joueur' ? nameOf(player.value.key) : tabs[tab.value]);
@@ -84,17 +92,15 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
         <div class="title-row" :class="{ ranking }">
           <div>
             <a v-if="tab === 'joueur'" class="back" :href="href({ vue: '', joueur: '' })"><span aria-hidden="true">‹</span> Classement</a>
-            <div v-else-if="!ranking" class="eyebrow">SoloQ <template v-if="data.seasonStart && tab !== 'daily'"> · Saison du {{ dateOnly.format(data.seasonStart) }}</template></div>
+            <div v-else-if="!ranking" class="eyebrow">SoloQ <template v-if="season && tab !== 'daily'"> · {{ season }}</template></div>
             <h1>{{ title }} <span v-if="ranking">SoloQ</span></h1>
             <div v-if="ranking" class="counts">
-              <span v-if="data.seasonStart">Saison du {{ dateOnly.format(data.seasonStart) }}</span>
+              <span v-if="season">{{ season }}</span>
               <span v-for="item in totals" :key="item">{{ item }}</span>
             </div>
           </div>
-          <div v-if="tab !== 'daily' && !waiting" class="periods" role="group" aria-label="Période">
-            <button v-for="p in [0,30,7]" :key="p" :data-period="p" :aria-pressed="route.period === p" @click="go({ periode: p })">
-              {{ p ? p + ' jours' : data.seasonStart ? 'Saison' : 'Tout' }}
-            </button>
+          <div v-if="periods.length > 1" class="periods" role="group" aria-label="Période">
+            <button v-for="[p, label] in periods" :key="p" :data-period="p" :aria-pressed="period === p" @click="go({ periode: p, jour: '' })">{{ label }}</button>
           </div>
         </div>
         <div v-if="!waiting && ['daily','champions','records'].includes(tab)" id="chips">

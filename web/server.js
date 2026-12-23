@@ -20,8 +20,8 @@ const DB_PATH = process.env.HISTORY_PATH || path.join(ROOT, '..', 'data', 'histo
 const PORT = Number(process.env.PORT) || 3013;
 const QUEUE_ID = 420; // SoloQ
 
-// Début de la saison affichée, en ISO 8601. Avant cette date, tout l'historique
-// reste visible ; dès qu'elle est passée, seule la saison compte.
+// Début de la saison affichée, en ISO 8601. Dès que cette date est passée, la page
+// sépare la saison en cours de l'année 2026, qui reste accessible par un bouton.
 const SEASON_START = Date.parse(process.env.SEASON_START || '2027-01-06T00:00:00+01:00');
 if (Number.isNaN(SEASON_START)) throw new Error(`SEASON_START "${process.env.SEASON_START}" invalide (ISO 8601 attendu)`);
 
@@ -56,7 +56,6 @@ for (const name of assets) {
 }
 
 async function buildPayload() {
-  const since = Date.now() >= SEASON_START ? SEASON_START : 0;
   // Connexion ouverte le temps de la lecture : elle survit ainsi sans état à
   // un redémarrage du bot ou à un remplacement du fichier.
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
@@ -79,18 +78,16 @@ async function buildPayload() {
              ${optional('penta_kills', 'penta')}, ${optional('scuttles', 'crabs')},
              ${optional('surrender', 'ff')}
       FROM matches
-      WHERE queue_id = ? AND ended_at >= ? AND win IS NOT NULL AND COALESCE(remake, 0) = 0
+      WHERE queue_id = ? AND win IS NOT NULL AND COALESCE(remake, 0) = 0
       ORDER BY ended_at ASC
-    `).all(QUEUE_ID, since);
-    // Les pics déclarés à la main datent d'avant le suivi : ils n'ont de sens
-    // que sans borne de saison.
+    `).all(QUEUE_ID);
     samples = db.prepare(`
       SELECT player_key AS p, player_label AS label, sampled_at AS t, ladder AS l,
              tier, rank, league_points AS leaguePoints, source = 'manual' AS m
       FROM rank_samples
-      WHERE queue_id = ? AND sampled_at >= ? AND (source = 'auto' OR ? = 0)
+      WHERE queue_id = ?
       ORDER BY sampled_at ASC
-    `).all(QUEUE_ID, since, since);
+    `).all(QUEUE_ID);
   } finally {
     db.close();
   }
@@ -107,7 +104,7 @@ async function buildPayload() {
 
   return {
     generatedAt: Date.now(),
-    seasonStart: since || null,
+    seasonStart: Date.now() >= SEASON_START ? SEASON_START : null,
     players: [...labels].map(([key, label]) => ({ key, label })),
     champions,
     matches: matches.map(strip),

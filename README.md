@@ -299,7 +299,7 @@ curl -fsS -o /dev/null http://127.0.0.1:3013/api/data
 
 Contrôler aussi le domaine HTTPS, les fichiers JS et CSS et les vues du site. En cas d'échec, arrêter et renommer le nouveau conteneur, puis redonner le nom `bot-elo-web` à l'ancien et le démarrer. Vérifier à nouveau le site et l'API.
 
-À partir du 6 janvier 2027 à minuit (Paris), le site bascule seul sur la nouvelle saison. Les parties, rangs et pics antérieurs n'y apparaissent plus et la base reste intacte. Pour une autre date, définir `SEASON_START` au format ISO 8601 dans le conteneur web.
+À partir du 6 janvier 2027 à minuit (Paris), le site bascule seul sur la nouvelle saison. Les parties, rangs et pics antérieurs passent derrière un bouton « 2026 » (`periode=2026` dans l'adresse), absent jusque-là, et la base reste intacte. Pour une autre date, définir `SEASON_START` au format ISO 8601 dans le conteneur web.
 
 ## Fonctionnement
 

@@ -53,7 +53,7 @@ const groups = computed(() => [
       <b>{{ row.key }}</b> · <a :href="profile" target="_blank" rel="noopener noreferrer">Profil op.gg</a>
       <p><Rank :entry="row.current" /></p>
       <p v-if="row.peak">{{ data.seasonStart ? 'Pic de saison' : 'Pic historique' }} · {{ rankLabel(row.peak) }} {{ row.peak.leaguePoints }} LP</p>
-      <p v-if="next">Encore <b>{{ next.lp }} LP</b> avant {{ next.tier }}</p>
+      <p v-if="next && !data.past">Encore <b>{{ next.lp }} LP</b> avant {{ next.tier }}</p>
       <div class="actions">
         <a v-if="rows.length > 1" class="action" :href="href({ vue:'duel', joueur:'', a:row.key, b:'' })">Comparer</a>
         <a class="action" :href="href({ vue:'historique', joueur:'', fj:row.key, fc:'', fr:'' })">Toutes ses parties</a>

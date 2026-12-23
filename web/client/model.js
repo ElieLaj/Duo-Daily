@@ -6,6 +6,22 @@ export const championColumns = { games: 'Parties', winrate: 'Winrate', kda: 'KDA
 export const ratios = new Set(['winrate', 'kda', 'mvp']);
 export const minGames = 10;
 
+/**
+ * Le serveur envoie tout l'historique. Une fois la saison commencée, la page n'en
+ * montre qu'un côté : la saison en cours, ou l'année 2026 qui la précède.
+ * `past` porte alors la date du reset, où s'arrête l'année.
+ * Les pics déclarés à la main (m) datent d'avant le suivi : ils restent en 2026.
+ * ponytail: une seule archive, passer à une liste de saisons au reset de 2028.
+ */
+export function seasonData(all, past) {
+  const start = all.seasonStart;
+  if (!start) return all;
+  const matches = all.matches.filter(g => past === g.t < start);
+  const samples = all.samples.filter(s => past === (s.t < start || Boolean(s.m)));
+  const seen = new Set([...matches, ...samples].map(x => x.p));
+  return { ...all, past: past && start, seasonStart: past ? null : start, matches, samples, players: all.players.filter(p => seen.has(p.key)) };
+}
+
 export function parseRoute(hash, data) {
   const q = new URLSearchParams(hash.slice(1));
   const player = key => data.players.some(p => p.key === q.get(key)) ? q.get(key) : '';
@@ -14,7 +30,7 @@ export function parseRoute(hash, data) {
   return {
     tab: player('joueur') ? 'joueur' : tab,
     player: player('joueur'),
-    period: ['7', '30'].includes(q.get('periode')) ? Number(q.get('periode')) : 0,
+    period: data.past ? 2026 : ['7', '30'].includes(q.get('periode')) ? Number(q.get('periode')) : 0,
     day: date && new Date(date).toJSON()?.slice(0, 10) === date ? date : '',
     sort: Object.hasOwn(columns, q.get('tri')) ? q.get('tri') : 'ladder',
     dir: q.get('sens') === 'asc' ? 1 : -1,

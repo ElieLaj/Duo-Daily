@@ -37,7 +37,7 @@ const oneTrick = computed(() => pools.value
 
 const throne = computed(() => {
   const byKey = new Map(rows.value.map(r => [r.key, r]));
-  return timeAtTop(data.value.samples, since.value, now.value).slice(0, 5)
+  return timeAtTop(data.value.samples, since.value, data.value.past || now.value).slice(0, 5)
     .map(({ key, ms }) => ({ ...byKey.get(key), held: ms / 1000 }));
 });
 
@@ -89,7 +89,7 @@ function toggle(key) {
 <template>
   <template v-if="played.length">
     <p class="hint">
-      La pastille indique la place actuelle au classement. KDA et CS / min à partir de {{ minGames }} parties.
+      La pastille indique la place {{ data.past ? 'finale' : 'actuelle' }} au classement. KDA et CS / min à partir de {{ minGames }} parties.
       <template v-if="counted && counted < games.length">Pings, Flash, solo kills, wards, FF, pentakills et carapateurs ne sont relevés que depuis peu : chaque total indique le nombre de parties comptées.</template>
     </p>
     <div class="stats">

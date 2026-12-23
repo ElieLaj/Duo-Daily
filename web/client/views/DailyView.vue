@@ -35,7 +35,7 @@ function change(input) {
     <h2 id="day-title" aria-live="polite">{{ day === today ? 'Aujourd’hui, ' : '' }}{{ dayLong.format(new Date(day)) }}</h2>
     <div class="day-pick" role="group" aria-label="Jour affiché">
       <button id="day-prev" class="action" :disabled="!prev" aria-label="Jour joué précédent" @click="go({ jour: prev })">‹</button>
-      <input type="date" name="jour" aria-label="Choisir le jour" :value="day" :min="days[0] || today" :max="today" @change="change($event.target)">
+      <input type="date" name="jour" aria-label="Choisir le jour" :value="day" :min="days[0] || today" :max="data.past ? days.at(-1) : today" @change="change($event.target)">
       <button id="day-next" class="action" :disabled="!next" aria-label="Jour joué suivant" @click="go({ jour: next })">›</button>
     </div>
   </div>
@@ -49,7 +49,7 @@ function change(input) {
     <Duos daily />
   </template>
   <p v-else-if="data.seasonStart && day < dayOf(data.seasonStart)" class="empty">
-    Cette journée précède la saison affichée. <button class="action" @click="go({ jour: '' })">Dernière journée</button>
+    Cette journée précède la saison affichée. <button class="action" @click="go({ periode: 2026 })">Voir en 2026</button> <button class="action" @click="go({ jour: '' })">Dernière journée</button>
   </p>
   <p v-else class="empty">Aucune partie ce jour-là. Les flèches permettent de rejoindre les journées jouées.</p>
 </template>
