@@ -74,6 +74,9 @@ test('migre le JSON puis archive les parties sans doublon', async () => {
 
     const exact = structuredClone(records[1]);
     exact.match.matchId = 'EUW1_exact';
+    Object.assign(exact.match, {
+      visionScore: 21, pings: 43, flashCasts: 7, soloKills: 3, controlWards: 6, pentaKills: 1, scuttles: 0, surrender: true,
+    });
     exact.delta = 21;
     exact.deltaGames = 1;
     await archiveFinishedGames([exact]);
@@ -87,6 +90,11 @@ test('migre le JSON puis archive les parties sans doublon', async () => {
     assert.equal(row.lp_delta_games, 2);
     assert.equal(row.win, 1);
     assert.equal(row.queue_id, 420);
+    // Compteurs : chacun dans sa colonne, et inconnus (pas zéro) sans relevé.
+    const counters = db.prepare(`SELECT vision_score, pings, flash_casts, solo_kills, control_wards, penta_kills, scuttles, surrender
+      FROM matches WHERE match_id = ?`);
+    assert.deepEqual(Object.values(counters.get('EUW1_exact')), [21, 43, 7, 3, 6, 1, 0, 1]);
+    assert.deepEqual(Object.values(counters.get('EUW1_lot_2')), Array(8).fill(null));
     assert.equal(db.prepare('SELECT count(*) AS count FROM matches').get().count, 4);
     db.close();
 

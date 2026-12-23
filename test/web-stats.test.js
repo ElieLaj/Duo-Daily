@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { entryAt, ladderPoints } from '../src/rank.js';
-import { breakdown, dayOf, duos, smoothPath, summarize, timeAtTop } from '../web/stats.js';
+import { breakdown, dayOf, duos, smoothPath, summarize, tally, timeAtTop } from '../web/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -107,4 +107,10 @@ test('timeAtTop : le relevé vaut jusqu’au suivant, borné à la période', ()
   assert.deepEqual(timeAtTop(samples, 500, 1000), [{ key: 'A#1', ms: 400 }, { key: 'B#2', ms: 100 }]);
   assert.deepEqual(timeAtTop(samples, 0, 50), []);
   assert.deepEqual(timeAtTop([], 0, 1000), []);
+});
+
+test('tally : les parties sans relevé ne comptent ni dans le total ni dans le nombre', () => {
+  const games = [{ pings: 40 }, { pings: 0 }, { pings: null }, {}];
+  assert.deepEqual(tally(games, (g) => g.pings), { games: 2, total: 40 });
+  assert.deepEqual(tally([{}], (g) => g.pings), { games: 0, total: 0 });
 });

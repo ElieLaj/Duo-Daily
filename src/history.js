@@ -118,6 +118,11 @@ function migrateSchema(db) {
   // reprochait son farm à un support. NULL pour les parties plus anciennes.
   if (!columns.has('role')) db.exec('ALTER TABLE matches ADD COLUMN role TEXT');
   if (!columns.has('vision_score')) db.exec('ALTER TABLE matches ADD COLUMN vision_score INTEGER');
+  // Compteurs de la page Statistiques. NULL pour les parties plus anciennes :
+  // le site les laisse de côté au lieu de les compter à zéro.
+  for (const name of ['pings', 'flash_casts', 'solo_kills', 'control_wards', 'penta_kills', 'scuttles', 'surrender']) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE matches ADD COLUMN ${name} INTEGER`);
+  }
   db.prepare('UPDATE matches SET queue_id = ?, queue_type = ? WHERE queue_id IS NULL').run(
     config.queueId,
     config.queue,
@@ -316,8 +321,9 @@ const UPSERT_MATCH = `
     player_key, player_label, puuid, match_id, queue_id, queue_type, ended_at, observed_at,
     champion_name, kills, deaths, assists, cs, duration_sec, win, remake,
     lp_delta, lp_delta_games, tier_after, rank_after, league_points_after,
-    ladder_after, duo_with, mvp_score, role, vision_score, source
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')
+    ladder_after, duo_with, mvp_score, role, vision_score,
+    pings, flash_casts, solo_kills, control_wards, penta_kills, scuttles, surrender, source
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')
   ON CONFLICT (player_key, match_id) DO UPDATE SET
     player_label = excluded.player_label,
     puuid = COALESCE(excluded.puuid, matches.puuid),
@@ -342,6 +348,13 @@ const UPSERT_MATCH = `
     mvp_score = COALESCE(excluded.mvp_score, matches.mvp_score),
     role = COALESCE(excluded.role, matches.role),
     vision_score = COALESCE(excluded.vision_score, matches.vision_score),
+    pings = COALESCE(excluded.pings, matches.pings),
+    flash_casts = COALESCE(excluded.flash_casts, matches.flash_casts),
+    solo_kills = COALESCE(excluded.solo_kills, matches.solo_kills),
+    control_wards = COALESCE(excluded.control_wards, matches.control_wards),
+    penta_kills = COALESCE(excluded.penta_kills, matches.penta_kills),
+    scuttles = COALESCE(excluded.scuttles, matches.scuttles),
+    surrender = COALESCE(excluded.surrender, matches.surrender),
     source = 'live'
 `;
 
@@ -392,6 +405,13 @@ export async function archiveFinishedGames(records) {
         Number.isFinite(match.mvp?.score) ? match.mvp.score : null,
         match.role ?? null,
         Number.isFinite(match.visionScore) ? match.visionScore : null,
+        match.pings ?? null,
+        match.flashCasts ?? null,
+        match.soloKills ?? null,
+        match.controlWards ?? null,
+        match.pentaKills ?? null,
+        match.scuttles ?? null,
+        match.surrender == null ? null : Number(Boolean(match.surrender)),
       );
     }
     db.exec('COMMIT');
