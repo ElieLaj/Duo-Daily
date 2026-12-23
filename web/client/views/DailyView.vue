@@ -6,6 +6,7 @@ import { dayLong } from '../format.js';
 import { useSite } from '../useSite.js';
 import Board from '../components/Board.vue';
 import Records from '../components/Records.vue';
+import Duos from '../components/Duos.vue';
 import MatchList from '../components/MatchList.vue';
 
 const { data, day, now, rows, games, go } = useSite();
@@ -34,6 +35,7 @@ function change(input) {
     <p class="hint">Par gain de LP · Rang en fin de journée · Heure de Paris</p>
     <Board :rows="played" daily />
     <Records :rows="played" daily />
+    <Duos daily />
     <h2>Toutes les parties</h2>
     <MatchList :games="latest" />
   </template>

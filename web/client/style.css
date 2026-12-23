@@ -87,7 +87,7 @@ table { width:100%; border-collapse:collapse; text-align:center }
 td,th { padding:12px 10px }
 th { color:var(--muted); font-size:13px; font-weight:600 }
 thead,.match-head { background:var(--raised) }
-tbody tr+tr,.pair+.pair,.match+.match { border-top:1px solid var(--line) }
+tbody tr+tr,.match+.match { border-top:1px solid var(--line) }
 td small { display:block }
 .left { text-align:left }
 .player,.champ-cell,.rank { display:inline-flex; align-items:center; gap:10px; min-width:0; vertical-align:middle }

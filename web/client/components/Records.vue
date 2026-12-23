@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from 'vue';
-import { duos } from '../../stats.js';
 import { minGames } from '../model.js';
 import { clock, dateOnly, fr, kda, lpText, pct, plural } from '../format.js';
 import { useSite } from '../useSite.js';
@@ -10,10 +9,6 @@ import PlayerName from './PlayerName.vue';
 const props = defineProps({ rows: Array, daily: Boolean });
 const { data, games, playerHref } = useSite();
 const best = (list, key) => list.reduce((a,b) => a && a[key] >= b[key] ? a : b, null);
-const pairs = computed(() => {
-  const all = duos(games.value);
-  return props.daily ? all : all.filter(d => d.games >= 3).slice(0, 10);
-});
 
 const records = computed(() => {
   const played = props.rows.filter(r => r.games);
@@ -66,17 +61,5 @@ const single = computed(() => {
       </a>
     </div>
     <p v-else class="hint">Pas encore assez de données pour ces records.</p>
-  </template>
-  <template v-if="pairs.length || !daily">
-    <h2>{{ daily ? 'Duos du jour' : 'Duos les plus joués' }}</h2>
-    <div v-if="pairs.length" class="panel">
-      <div v-for="pair in pairs" :key="JSON.stringify(pair.players)" class="pair">
-        <div><a v-for="p in pair.players" :key="p" :href="playerHref(p)">{{ p }}</a></div>
-        <span>{{ plural(pair.games, 'partie') }}</span>
-        <span>{{ pair.wins }} V · {{ pair.games - pair.wins }} D</span>
-        <b>{{ pct(pair.wins / pair.games) }}</b>
-      </div>
-    </div>
-    <p v-else class="hint">Aucun duo avec au moins 3 parties sur cette période.</p>
   </template>
 </template>

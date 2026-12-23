@@ -12,6 +12,7 @@ import ChampionsView from './views/ChampionsView.vue';
 import DuelView from './views/DuelView.vue';
 import PlayerView from './views/PlayerView.vue';
 import Records from './components/Records.vue';
+import Duos from './components/Duos.vue';
 
 const { data, games, rows, route, player, href, follow, go, load, loading, error } = provideSite();
 const tab = computed(() => route.value?.tab);
@@ -86,6 +87,7 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
           <template v-else-if="ranking">
             <Board v-if="boardRows.length" :rows="boardRows" />
             <p v-else class="empty">Le classement apparaîtra dès les premiers relevés de rang ou de partie.</p>
+            <Duos v-if="boardRows.length" />
           </template>
           <DailyView v-else-if="tab === 'daily'" />
           <ChampionsView v-else-if="tab === 'champions'" />
