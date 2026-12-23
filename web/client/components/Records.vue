@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { minGames } from '../model.js';
-import { clock, dateOnly, fr, kda, lpText, pct, plural } from '../format.js';
+import { lpTracked, minGames, singleRecord } from '../model.js';
+import { clock, coverage, dateOnly, fr, kda, lpText, pct, plural } from '../format.js';
 import { useSite } from '../useSite.js';
 import Champion from './Champion.vue';
 import PlayerName from './PlayerName.vue';
@@ -13,12 +13,13 @@ const best = (list, key) => list.reduce((a,b) => a && a[key] >= b[key] ? a : b, 
 const records = computed(() => {
   const played = props.rows.filter(r => r.games);
   const qualified = played.filter(r => r.games >= minGames);
-  const complete = played.filter(r => r.measuredGames === r.games);
+  const tracked = played.filter(lpTracked);
   const cards = [];
   function add(title, r, value, detail) {
     if (r) cards.push({ title, key: r.key, champion: r.main, value: value(r), detail: detail(r) });
   }
   const score = r => r.wins + ' V · ' + r.losses + ' D';
+  const lpScore = r => [score(r), coverage(r)].filter(Boolean).join(' · ');
   const count = r => plural(r.games, 'partie');
   const streak = key => best(played.filter(r => r[key] >= (props.daily ? 2 : 1)), key);
   if (!props.daily) {
@@ -27,8 +28,8 @@ const records = computed(() => {
     add('Le plus de morts par partie', best(qualified.map(r => ({ ...r, avg: r.deaths / r.games })), 'avg'),
       r => fr(r.avg), r => r.deaths + ' morts au total');
   }
-  add('Plus forte progression', best(complete.filter(r => r.lp > 0), 'lp'), lpText, score);
-  if (props.daily) add('Plus grosse chute', complete.filter(r => r.lp < 0).sort((a,b) => a.lp - b.lp)[0], lpText, score);
+  add('Plus forte progression', best(tracked.filter(r => r.lp > 0), 'lp'), lpText, lpScore);
+  if (props.daily) add('Plus grosse chute', tracked.filter(r => r.lp < 0).sort((a,b) => a.lp - b.lp)[0], lpText, lpScore);
   add('Meilleure série de victoires', streak('bestWin'), r => r.bestWin + ' de suite', score);
   add('Plus longue série de défaites', streak('bestLoss'), r => r.bestLoss + ' de suite', score);
   add('Le plus de parties', best(played, 'games'), count, r => fr(r.seconds / 3600) + ' h en jeu');
@@ -40,11 +41,12 @@ const records = computed(() => {
 const single = computed(() => {
   const titles = { k: 'Le plus de kills', a: 'Le plus d’assists', d: 'Le plus de morts', mvp: 'Meilleure note', cs: 'Le plus de CS', dur: 'Partie la plus longue' };
   return Object.entries(titles).flatMap(([key, title]) => {
-    const g = best(games.value.filter(g => g[key] != null), key);
+    const { game: g, ties } = singleRecord(games.value, key);
     if (!g) return [];
     const value = key === 'mvp' ? fr(g.mvp) + ' / 10' : key === 'dur' ? clock(g.dur) : g[key];
     const detail = [data.value.champions[g.c]?.name ?? g.c, kda(g), g.w ? 'Victoire' : 'Défaite'];
     if (!props.daily) detail.push(dateOnly.format(g.t));
+    if (ties > 1) detail.push(ties + ' parties à égalité');
     return [{ title, key: g.p, champion: g.c, value, detail: detail.join(' · ') }];
   });
 });

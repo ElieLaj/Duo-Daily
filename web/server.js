@@ -31,8 +31,10 @@ const TTL_MS = 60_000;
 
 // Liste fermée issue du build, jamais de chemin construit depuis la requête.
 // En développement, Vite sert le client et relaie seulement /api.
+// Chaque entrée : fichier, type, durée de cache, version gzip éventuelle.
 const files = new Map([
-  ['/', ['dist/index.html', 'text/html; charset=utf-8']],
+  ['/', ['dist/index.html', 'text/html; charset=utf-8', 'no-cache']],
+  ['/logo.webp', ['dist/logo.webp', 'image/webp']],
   ['/logo.png', ['dist/logo.png', 'image/png']],
   ['/ranks.png', ['dist/ranks.png', 'image/png']],
   ['/robots.txt', ['dist/robots.txt', 'text/plain; charset=utf-8']],
@@ -46,7 +48,11 @@ const assets = await fs.readdir(path.join(ROOT, 'dist/assets')).catch((err) => {
 const assetTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2' };
 for (const name of assets) {
   const ext = name.match(/^[\w.-]+\.(js|css|woff2)$/)?.[1];
-  if (ext) files.set('/assets/' + name, ['dist/assets/' + name, assetTypes[ext]]);
+  if (!ext) continue;
+  const file = 'dist/assets/' + name;
+  // Vite met une empreinte dans le nom : un fichier modifié change d'adresse.
+  files.set('/assets/' + name, [file, assetTypes[ext], 'public, max-age=31536000, immutable',
+    ext === 'woff2' ? null : zlib.gzipSync(await fs.readFile(path.join(ROOT, file)))]);
 }
 
 async function buildPayload() {
@@ -147,10 +153,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'text/plain', 'Méthode non autorisée');
     const { pathname } = new URL(req.url, 'http://localhost');
+    const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
 
     if (pathname === '/api/data') {
       const data = await payload();
-      const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
       return end(200, 'application/json; charset=utf-8', gzip ? data.gzip : data.raw, {
         'Cache-Control': 'public, max-age=30',
         Vary: 'Accept-Encoding',
@@ -160,7 +166,12 @@ const server = http.createServer(async (req, res) => {
 
     const file = files.get(pathname);
     if (!file) return end(404, 'text/plain; charset=utf-8', 'Introuvable');
-    return end(200, file[1], await fs.readFile(path.join(ROOT, file[0])), { 'Cache-Control': 'no-cache' });
+    const [source, type, cacheControl = 'public, max-age=86400', compressed] = file;
+    return end(200, type, gzip && compressed ? compressed : await fs.readFile(path.join(ROOT, source)), {
+      'Cache-Control': cacheControl,
+      ...(compressed && { Vary: 'Accept-Encoding' }),
+      ...(gzip && compressed && { 'Content-Encoding': 'gzip' }),
+    });
   } catch (err) {
     console.error(`[web] ${req.method} ${req.url} : ${err.message}`);
     return end(500, 'text/plain; charset=utf-8', 'Erreur interne');

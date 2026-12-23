@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyRows, filteredGames, link, parseRoute, playerRows, sortedRows } from '../web/client/model.js';
+import { dailyRows, filteredGames, link, lpTracked, parseRoute, playerRows, singleRecord, sortedRows } from '../web/client/model.js';
 
 const key = 'Nom composé#EUW';
 const data = {
@@ -57,4 +57,17 @@ test('Daily : rang de fin de journée à Paris, pic manuel exclu du rang et pert
   assert.equal(rows[1].lp, null);
   assert.equal(dailyRows(rows)[0].key, key);
   assert.equal(playerRows(data, data.matches, '')[0].ladder, 980);
+});
+
+test('records de LP : tolère 5 % de parties non mesurées, pas davantage', () => {
+  assert.equal(lpTracked({ games: 78, measuredGames: 76 }), true);
+  assert.equal(lpTracked({ games: 10, measuredGames: 9 }), false);
+  assert.equal(lpTracked({ games: 1, measuredGames: 0 }), false);
+});
+
+test('record sur une partie : la plus récente l’emporte, une partie en duo ne compte qu’une fois', () => {
+  const old = { id: 'm1', mvp: 10 };
+  const duo = [{ id: 'm2', p: key, mvp: 10 }, { id: 'm2', p: 'B#2', mvp: 10 }];
+  assert.deepEqual(singleRecord([old, ...duo, { id: 'm3', mvp: 4 }, { id: 'm4', mvp: null }], 'mvp'), { game: duo[1], ties: 2 });
+  assert.equal(singleRecord([{ id: 'm1', mvp: null }], 'mvp').game, undefined);
 });

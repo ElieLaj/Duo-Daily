@@ -26,6 +26,8 @@ const markerStyle = computed(() => {
   return { width: width * 0.8 + 'px', transform: `translate(${x}px, ${y + height}px) translateX(-50%)` };
 });
 const ranking = computed(() => tab.value === 'classement');
+// En début de saison, ces vues n'ont rien à montrer : un seul message remplace filtres et tableaux vides.
+const waiting = computed(() => !data.value?.matches.length && ['daily','historique','champions','records'].includes(tab.value));
 const boardRows = computed(() => rows.value.filter(r => r.current || r.games));
 const leader = computed(() => data.value && sortedRows(rows.value.filter(r => r.current), 'ladder', -1)[0]);
 const title = computed(() => tab.value === 'joueur' ? nameOf(player.value.key) : tabs[tab.value]);
@@ -47,7 +49,7 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
     <header class="mast">
       <nav ref="nav" aria-label="Vues">
         <a class="brand" href="#" aria-label="Duo Daily, classement">
-          <img src="/logo.png" width="156" height="100" alt="">
+          <img src="/logo.webp" width="156" height="100" alt="">
           <b>DUO <i>DAILY</i></b>
         </a>
         <template v-if="data">
@@ -78,17 +80,21 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
               <span v-for="item in totals" :key="item">{{ item }}</span>
             </div>
           </div>
-          <div v-if="tab !== 'daily'" class="periods" role="group" aria-label="Période">
+          <div v-if="tab !== 'daily' && !waiting" class="periods" role="group" aria-label="Période">
             <button v-for="p in [0,30,7]" :key="p" :data-period="p" :aria-pressed="route.period === p" @click="go({ periode: p })">
               {{ p ? p + ' jours' : data.seasonStart ? 'Saison' : 'Tout' }}
             </button>
           </div>
         </div>
-        <div v-if="['daily','champions','records'].includes(tab)" id="chips">
+        <div v-if="!waiting && ['daily','champions','records'].includes(tab)" id="chips">
           <span v-for="item in totals" :key="item">{{ item }}</span>
         </div>
         <section :id="tab" :key="tab" :aria-label="title">
-          <HistoryView v-if="tab === 'historique'" />
+          <p v-if="waiting" class="empty">
+            {{ data.seasonStart ? 'La saison vient de commencer.' : 'Aucune partie enregistrée pour l’instant.' }}
+            Les parties apparaîtront ici quelques minutes après leur fin.
+          </p>
+          <HistoryView v-else-if="tab === 'historique'" />
           <template v-else-if="ranking">
             <Board v-if="boardRows.length" :rows="boardRows" />
             <p v-else class="empty">Le classement apparaîtra dès les premiers relevés de rang ou de partie.</p>
@@ -102,9 +108,10 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
         </section>
       </template>
     </main>
-    <footer class="wrap">
+    <!-- Affiché avant les données, il occuperait le haut de la page puis sauterait en bas. -->
+    <footer v-if="data || error" class="wrap">
       <p v-if="data" class="updated" :class="{ stale: error }">Mis à jour à {{ dateTime.format(data.generatedAt).slice(-5) }}</p>
-      Les ratios du classement et du duel départagent les joueurs à partir de 10 parties. Les records de LP exigent un suivi complet.
+      Les ratios du classement et du duel départagent les joueurs à partir de 10 parties. Les records de LP exigent au moins 95 % de parties mesurées.
       Les totaux du groupe comptent chaque match une fois et cumulent le temps individuel des joueurs suivis.
       L’historique présente une ligne par joueur et par partie.
       <br>Duo Daily n’est pas approuvé par Riot Games et ne reflète ni les opinions ni les avis de Riot Games ou de toute personne impliquée officiellement dans la production ou la gestion de League of Legends.

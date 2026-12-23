@@ -56,6 +56,18 @@ export function dailyRows(rows) {
     || b.lp - a.lp || b.wins - a.wins);
 }
 
+// Quelques relevés manquants sur des dizaines de parties ne doivent pas écarter
+// un joueur des records de LP, alors que le classement affiche son total.
+export const lpTracked = r => r.measuredGames >= r.games * 0.95;
+
+/** Record sur une seule partie : la plus récente des meilleures, et le nombre de parties à égalité. */
+export function singleRecord(games, key) {
+  const top = games.reduce((max, g) => Math.max(max, g[key] ?? -Infinity), -Infinity);
+  const tied = games.filter(g => g[key] === top);
+  // Une partie jouée en duo figure sous chaque joueur, mais ne compte qu'une fois.
+  return { game: tied.at(-1), ties: new Set(tied.map(g => g.id)).size };
+}
+
 export function filteredGames(games, { fj, fc, fr }) {
   return games.filter(g => (!fj || g.p === fj) && (!fc || g.c === fc) && (!fr || Boolean(g.w) === (fr === 'v')));
 }
