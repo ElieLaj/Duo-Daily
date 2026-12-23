@@ -1,5 +1,5 @@
 import { APEX_TIERS, TIERS, entryAt, lpToNextTier, rankLabel, tierColor } from './rank.js';
-import { breakdown, duos, groupBy, smoothPath, summarize } from './stats.js';
+import { breakdown, dayOf, duos, groupBy, smoothPath, summarize } from './stats.js';
 
 // En dessous, un ratio ne veut rien dire : 2 victoires sur 2 ne font pas un
 // joueur à 100 % de winrate. Ces joueurs passent sous les autres au tri.
@@ -11,7 +11,7 @@ const POSTES = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTI
 const MOMENTS = ['Nuit <small>0 h – 6 h</small>', 'Matin <small>6 h – 12 h</small>', 'Après-midi <small>12 h – 18 h</small>', 'Soir <small>18 h – 0 h</small>'];
 
 const TITLE = document.title;
-const state = { data: null, period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [], filters: {}, duel: [] };
+const state = { data: null, day: '', period: 0, since: 0, sort: 'ladder', dir: -1, shown: 100, rows: [], games: [], filters: {}, duel: [] };
 // Séries affichées par courbe, pour l'infobulle au survol.
 const curves = {};
 
@@ -25,6 +25,8 @@ const tone = (n) => (n > 0 ? 'win' : n < 0 ? 'loss' : 'muted');
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const dateTime = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 const dateOnly = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' });
+// Un jour choisi est une date, pas un instant : il se lit en UTC, sans décalage.
+const dayLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const parisHour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Paris' });
 // Éclaircie : les paliers sombres (Fer, Bronze) se perdraient sur le fond nuit.
 // Le Platine tire vers le bleu : celui des encarts Discord se confond ici avec l'Émeraude.
@@ -46,7 +48,7 @@ function go(hash) {
 }
 
 // La page d'un joueur ne garde de l'URL que la période.
-const toPlayer = (key) => link({ joueur: key, vue: '', fj: '', fc: '', fr: '', a: '', b: '' });
+const toPlayer = (key) => link({ joueur: key, vue: '', jour: '', fj: '', fc: '', fr: '', a: '', b: '' });
 const playerHref = (key) => esc(toPlayer(key));
 
 function riotId(key) {
@@ -91,7 +93,10 @@ function winrate(r) {
 function build() {
   const { data, period } = state;
   state.since = period ? Date.now() - period * 864e5 : 0;
-  state.games = data.matches.filter((g) => g.t >= state.since);
+  // Page Daily : le jour demandé, sinon le dernier joué. Il remplace la période.
+  const day = state.tab === 'daily' ? state.wantedDay || data.matches.at(-1)?.day || dayOf(Date.now()) : '';
+  state.day = day;
+  state.games = data.matches.filter((g) => (day ? g.day === day : g.t >= state.since));
   const games = groupBy(state.games, (g) => g.p);
   const samples = groupBy(data.samples, (s) => s.p);
   const ever = groupBy(data.matches, (g) => g.p);
@@ -99,7 +104,8 @@ function build() {
   state.rows = data.players
     .map((player) => {
       const all = samples.get(player.key) ?? [];
-      const auto = all.filter((s) => !s.m);
+      // Un jour passé montre le rang de ce soir-là, pas celui d'aujourd'hui.
+      const auto = all.filter((s) => !s.m && (!day || dayOf(s.t) <= day));
       const list = games.get(player.key) ?? [];
       const current = auto.at(-1) ?? null;
       return {
@@ -161,8 +167,15 @@ function renderBoard() {
     return `<th class="${cls}" aria-sort="${key !== sort ? 'none' : dir < 0 ? 'descending' : 'ascending'}"><button data-sort="${key}" class="${key === sort ? 'on' : ''}">${label}${arrow}</button></th>`;
   }).join('');
 
+  $('#board').innerHTML = rows.length
+    ? boardTable(head, rows, bucket)
+    : '<caption class="empty">Aucune partie sur cette période. Le classement se remplira dès les premières games.</caption>';
+}
+
+/** Une ligne par joueur, dans l'ordre reçu. `dim` : ratios à prendre avec des pincettes. */
+function boardTable(head, rows, dim = () => false) {
   const body = rows.map((r, i) => `
-    <tr data-p="${esc(r.key)}" class="${bucket(r) ? 'dim' : ''}">
+    <tr data-p="${esc(r.key)}" class="${dim(r) ? 'dim' : ''}">
       <td class="c-pos">${i + 1}</td>
       <td class="left c-player"><a class="player" href="${playerHref(r.key)}">${r.main ? champ(r.main) : '<span class="champ"></span>'}<span>${playerName(r.key)}</span></a></td>
       <td class="left c-ladder">${rank(r.current)}</td>
@@ -175,9 +188,7 @@ function renderBoard() {
       <td class="c-last">${lastGames(r.list)}</td>
     </tr>`).join('');
 
-  $('#board').innerHTML = rows.length
-    ? `<thead><tr><th>#</th><th class="left">Joueur</th>${head}<th>10 dernières parties</th></tr></thead><tbody>${body}</tbody>`
-    : '<caption class="empty">Aucune partie sur cette période. Le classement se remplira dès les premières games.</caption>';
+  return `<thead><tr><th>#</th><th class="left">Joueur</th>${head}<th>10 dernières parties</th></tr></thead><tbody>${body}</tbody>`;
 }
 
 function gameRow(g) {
@@ -297,10 +308,85 @@ function renderDuel() {
     : 'Aucune partie en duo sur cette période.';
 }
 
+const best = (list, value) => list.reduce((a, b) => (a && value(a) >= value(b) ? a : b), null);
+
+const card = (title, key, value, detail, champion) => `
+      <a class="card" href="${playerHref(key)}">
+        ${art(champion)}
+        <span class="card-title">${title}</span>
+        <span class="card-value">${value}</span>
+        <span class="card-player">${playerName(key)}</span>
+        <span class="muted">${detail}</span>
+      </a>`;
+
+/** Records de joueurs : [titre, joueur ou null, valeur, détail]. */
+const playerCards = (cards) => cards
+  .filter(([, r]) => r)
+  .map(([title, r, value, detail]) => card(title, r.key, value(r), detail(r), r.main)).join('');
+
+/** Records sur une seule partie, parmi celles affichées. */
+function gameCards() {
+  const top = (key) => best(state.games.filter((g) => g[key] != null), (g) => g[key]);
+  return [
+    ['Le plus de kills', top('k'), (g) => g.k],
+    ['Le plus d\'assists', top('a'), (g) => g.a],
+    ['Le plus de morts', top('d'), (g) => g.d],
+    ['Meilleure note', top('mvp'), (g) => `${fr(g.mvp)} / 10`],
+    ['Le plus de CS', top('cs'), (g) => g.cs],
+    ['Partie la plus longue', top('dur'), (g) => clock(g.dur)],
+  ]
+    .filter(([, g]) => g)
+    .map(([title, g, value]) => card(title, g.p, value(g), `${esc(state.data.champions[g.c]?.name ?? g.c)}, ${g.k}/${g.d}/${g.a}, ${g.w ? 'victoire' : 'défaite'}${state.day ? '' : ` le ${dateOnly.format(g.t)}`}`, g.c))
+    .join('');
+}
+
+const duoTable = (pairs) => `<thead><tr><th class="left">Duo</th><th>Parties</th><th>Bilan</th><th>Winrate</th></tr></thead><tbody>${pairs.map((d) => `
+        <tr>
+          <td class="left duo">${d.players.map((key) => `<a class="player" href="${playerHref(key)}"><span>${playerName(key)}</span></a>`).join('<span class="muted">+</span>')}</td>
+          <td>${d.games}</td>
+          <td>${d.wins}V ${d.games - d.wins}D</td>
+          <td>${winrate({ games: d.games, winrate: d.wins / d.games })}</td>
+        </tr>`).join('')}</tbody>`;
+
+function renderDaily() {
+  const { day, data } = state;
+  const today = dayOf(Date.now());
+  // Les flèches sautent les jours sans partie.
+  const days = data.matches.map((g) => g.day);
+  for (const [name, target] of [['prev', days.findLast((d) => d < day)], ['next', days.find((d) => d > day)]]) {
+    const button = $(`#day-${name}`);
+    button.dataset.day = target ?? '';
+    button.disabled = !target;
+  }
+  const input = $('input[name="jour"]');
+  input.min = days[0] ?? today;
+  input.max = today;
+  if (input.value !== day) input.value = day;
+
+  const played = state.rows.filter((r) => r.games).sort((a, b) => b.lp - a.lp || b.wins - a.wins);
+  const pairs = duos(state.games);
+  const streak = (key) => best(played.filter((r) => r[key] > 1), (r) => r[key]);
+  const table = (id, content) => `<div class="scroll"><table${id}>${content}</table></div>`;
+  $('#day-title').textContent = `${day === today ? 'Aujourd\'hui, ' : ''}${dayLong.format(new Date(day))}`;
+  $('#day-body').innerHTML = !played.length ? '<p class="empty">Aucune partie ce jour-là.</p>' : `
+    ${table(' class="board"', boardTable(COLUMNS.map(([, label, cls]) => `<th class="${cls}">${label}</th>`).join(''), played))}
+    <h3>Records du jour</h3>
+    <div class="cards">${playerCards([
+      ['Plus forte progression', best(played.filter((r) => r.lp > 0), (r) => r.lp), (r) => `${signed(r.lp)} LP`, (r) => `${r.wins} V – ${r.losses} D`],
+      ['Plus grosse chute', best(played.filter((r) => r.lp < 0), (r) => -r.lp), (r) => `${signed(r.lp)} LP`, (r) => `${r.wins} V – ${r.losses} D`],
+      ['Plus longue série de victoires', streak('bestWin'), (r) => `${r.bestWin} d'affilée`, () => ''],
+      ['Plus longue série de défaites', streak('bestLoss'), (r) => `${r.bestLoss} d'affilée`, () => ''],
+      ['Le plus de parties', best(played, (r) => r.games), (r) => r.games, (r) => `${clock(Math.round(r.seconds / 60)).replace(':', ' h ')} en jeu`],
+      ['Meilleur KDA', best(played, (r) => r.kda), (r) => fr(r.kda, 2), (r) => `${r.kills}/${r.deaths}/${r.assists} en ${r.games} partie${r.games > 1 ? 's' : ''}`],
+    ])}${gameCards()}</div>
+    ${pairs.length ? `<h3>Duos du jour</h3>${table('', duoTable(pairs))}` : ''}
+    <h3>Toutes les parties</h3>
+    ${table('', `${GAME_HEAD}<tbody>${[...state.games].reverse().map(gameRow).join('')}</tbody>`)}`;
+}
+
 function renderRecords() {
   const qualified = state.rows.filter((r) => r.games >= MIN_GAMES);
   const played = state.rows.filter((r) => r.games);
-  const best = (list, value) => list.reduce((a, b) => (a && value(a) >= value(b) ? a : b), null);
   const cards = [
     ['Meilleur winrate', best(qualified, (r) => r.winrate), (r) => pct(r.winrate), (r) => `${r.wins} V – ${r.losses} D`],
     ['Meilleur KDA', best(qualified, (r) => r.kda), (r) => fr(r.kda, 2), (r) => `${fr(r.kills / r.games)} / ${fr(r.deaths / r.games)} / ${fr(r.assists / r.games)} par partie`],
@@ -312,41 +398,12 @@ function renderRecords() {
     ['Le plus de morts par partie', best(qualified, (r) => r.deaths / r.games), (r) => fr(r.deaths / r.games), (r) => `${r.deaths} morts au total`],
   ];
 
-  const card = (title, key, value, detail, champion) => `
-      <a class="card" href="${playerHref(key)}">
-        ${art(champion)}
-        <span class="card-title">${title}</span>
-        <span class="card-value">${value}</span>
-        <span class="card-player">${playerName(key)}</span>
-        <span class="muted">${detail}</span>
-      </a>`;
-
-  const top = (key) => best(state.games.filter((g) => g[key] != null), (g) => g[key]);
-  $('#game-cards').innerHTML = [
-    ['Le plus de kills', top('k'), (g) => g.k],
-    ['Le plus d\'assists', top('a'), (g) => g.a],
-    ['Le plus de morts', top('d'), (g) => g.d],
-    ['Meilleure note', top('mvp'), (g) => `${fr(g.mvp)} / 10`],
-    ['Le plus de CS', top('cs'), (g) => g.cs],
-    ['Partie la plus longue', top('dur'), (g) => clock(g.dur)],
-  ]
-    .filter(([, g]) => g)
-    .map(([title, g, value]) => card(title, g.p, value(g), `${esc(state.data.champions[g.c]?.name ?? g.c)}, ${g.k}/${g.d}/${g.a}, ${g.w ? 'victoire' : 'défaite'} le ${dateOnly.format(g.t)}`, g.c))
-    .join('') || '<p class="empty">Aucune partie sur cette période.</p>';
-
-  $('#cards').innerHTML = cards
-    .filter(([, r]) => r)
-    .map(([title, r, value, detail]) => card(title, r.key, value(r), detail(r), r.main)).join('') || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
+  $('#game-cards').innerHTML = gameCards() || '<p class="empty">Aucune partie sur cette période.</p>';
+  $('#cards').innerHTML = playerCards(cards) || '<p class="empty">Pas encore assez de parties pour établir des records.</p>';
 
   const pairs = duos(state.games).filter((d) => d.games >= 3).slice(0, 10);
   $('#duos').innerHTML = pairs.length
-    ? `<thead><tr><th class="left">Duo</th><th>Parties</th><th>Bilan</th><th>Winrate</th></tr></thead><tbody>${pairs.map((d) => `
-        <tr>
-          <td class="left duo">${d.players.map((key) => `<a class="player" href="${playerHref(key)}"><span>${playerName(key)}</span></a>`).join('<span class="muted">+</span>')}</td>
-          <td>${d.games}</td>
-          <td>${d.wins}V ${d.games - d.wins}D</td>
-          <td>${winrate({ games: d.games, winrate: d.wins / d.games })}</td>
-        </tr>`).join('')}</tbody>`
+    ? duoTable(pairs)
     : '<caption class="empty">Aucun duo avec au moins 3 parties sur cette période.</caption>';
 }
 
@@ -568,12 +625,13 @@ function renderPlayer(r) {
 function render() {
   build();
   const { data } = state;
+  const players = state.day ? state.rows.filter((r) => r.games).length : state.rows.length;
   const hours = Math.round(state.games.reduce((sum, g) => sum + (g.dur ?? 0), 0) / 3600);
   $('#chips').innerHTML = [
-    `<b>${state.rows.length}</b> joueurs`,
-    `<b>${state.games.length}</b> parties`,
+    `<b>${players}</b> joueur${players > 1 ? 's' : ''}`,
+    `<b>${state.games.length}</b> partie${state.games.length > 1 ? 's' : ''}`,
     `<b>${hours}</b> h de jeu`,
-    data.seasonStart ? `depuis le <b>${dateOnly.format(data.seasonStart)}</b>` : '',
+    data.seasonStart && !state.day ? `depuis le <b>${dateOnly.format(data.seasonStart)}</b>` : '',
     `mis à jour à <b>${dateTime.format(data.generatedAt).slice(-5)}</b>`,
   ].filter(Boolean).map((chip) => `<span>${chip}</span>`).join('');
   $('[data-period="0"]').textContent = data.seasonStart ? 'Saison' : 'Tout';
@@ -583,6 +641,7 @@ function render() {
   renderChampions();
   renderDuel();
   renderRecords();
+  if (state.day) renderDaily();
 
   // Un joueur demandé dans l'URL prend la place de l'onglet.
   const player = state.rows.find((r) => r.key === params().get('joueur'));
@@ -591,6 +650,8 @@ function render() {
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view;
   for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === view);
   $('#podium').hidden = view !== 'classement';
+  $('.periods').hidden = view === 'daily';
+  $('.day-pick').hidden = view !== 'daily';
   document.title = player ? `${riotId(player.key)[0]} – Duo Daily` : TITLE;
 }
 
@@ -607,6 +668,8 @@ function route() {
 
   const known = (name, ok) => (ok(q.get(name)) ? q.get(name) : '');
   const isPlayer = (key) => state.data.players.some((p) => p.key === key);
+  // Aller-retour par Date : une date impossible n'en revient pas identique.
+  state.wantedDay = known('jour', (v) => new Date(v).toJSON()?.slice(0, 10) === v);
   state.period = Number(period.dataset.period);
   state.shown = 100;
   state.filters = {
@@ -623,7 +686,9 @@ async function load() {
     const res = await fetch('api/data');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const first = !state.data;
-    state.data = await res.json();
+    const data = await res.json();
+    for (const g of data.matches) g.day = dayOf(g.t);
+    state.data = data;
     // Au rafraîchissement, la pagination ne bouge pas.
     if (first) route();
     else render();
@@ -633,9 +698,9 @@ async function load() {
 }
 
 document.addEventListener('click', (event) => {
-  const el = event.target.closest('a[href^="#"],[data-tab],[data-period],[data-sort],[data-more],[data-copy],[data-p]');
+  const el = event.target.closest('a[href^="#"],[data-tab],[data-period],[data-sort],[data-more],[data-copy],[data-day],[data-p]');
   if (!el || !state.data) return;
-  const { tab, period, sort, p } = el.dataset;
+  const { tab, period, sort, day, p } = el.dataset;
 
   if (el.matches('a')) {
     // Ctrl, Maj ou molette : le navigateur ouvre l'onglet lui-même.
@@ -647,6 +712,8 @@ document.addEventListener('click', (event) => {
     go(link({ vue: tab === 'classement' ? '' : tab, joueur: '' }));
   } else if (period !== undefined) {
     go(link({ periode: period === '0' ? '' : period }));
+  } else if (day) {
+    go(link({ jour: day }));
   } else if (sort) {
     state.dir = state.sort === sort ? -state.dir : -1;
     state.sort = sort;
@@ -667,7 +734,9 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('change', (event) => {
   const { name, value } = event.target;
-  if (!event.target.matches('select') || !state.data) return;
+  if (!event.target.matches('select, input') || !state.data) return;
+  // Date en cours de frappe (année 0002…) : attendre qu'elle soit complète.
+  if (!event.target.validity.valid) return;
   // Choisir le joueur d'en face échange les deux côtés du duel.
   const [a, b] = ['a', 'b'].map((n) => $(`select[name="${n}"]`));
   if (event.target === a || event.target === b) {

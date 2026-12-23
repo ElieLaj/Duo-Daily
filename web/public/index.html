@@ -69,11 +69,13 @@
   .bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
   #chips { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); font-size: 14px; }
   #chips b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .periods { display: flex; gap: 10px; }
-  .periods button, select, .actions > *, #more { min-height: 42px; padding: 8px 14px; border: 2px solid transparent; border-radius: 8px; color: var(--text); font: 600 15px/1.2 system-ui, "Segoe UI", Roboto, sans-serif;
+  .periods, .day-pick { display: flex; gap: 10px; }
+  :is(.periods, .day-pick) button, select, input, .actions > *, #more { min-height: 42px; padding: 8px 14px; border: 2px solid transparent; border-radius: 8px; color: var(--text); font: 600 15px/1.2 system-ui, "Segoe UI", Roboto, sans-serif;
     background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--frame) border-box; }
-  .periods button:hover, .actions > :hover, #more:hover { color: var(--gold); }
+  :is(.periods, .day-pick) button:hover:enabled, .actions > :hover, #more:hover { color: var(--gold); }
   .periods button[aria-pressed="true"] { background: var(--gold); color: #171003; }
+  .day-pick button:disabled { opacity: .35; cursor: default; }
+  #day-title { margin-top: 0; } #day-title::first-letter { text-transform: uppercase; }
   select { max-width: 100%; } option { background: var(--surface); }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
   .filters p { margin: 0 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -94,13 +96,13 @@
   .left { text-align: left; }
   .empty { padding: 40px 16px; color: var(--muted); text-align: center; caption-side: bottom; }
 
-  #board tbody tr { cursor: pointer; }
-  #board tbody tr:hover { background: var(--row-hover); }
-  #board td { padding-block: 13px; }
-  #board .c-player { min-width: 190px; white-space: normal; overflow-wrap: anywhere; }
-  #board tr.dim td:not(.c-pos, .c-player, .c-ladder) { opacity: .5; }
-  #board .champ { width: 42px; height: 42px; border-radius: 50%; }
-  #board .player { font-size: 16px; }
+  .board tbody tr { cursor: pointer; }
+  .board tbody tr:hover { background: var(--row-hover); }
+  .board td { padding-block: 13px; }
+  .board .c-player { min-width: 190px; white-space: normal; overflow-wrap: anywhere; }
+  .board tr.dim td:not(.c-pos, .c-player, .c-ladder) { opacity: .5; }
+  .board .champ { width: 42px; height: 42px; border-radius: 50%; }
+  .board .player { font-size: 16px; }
   .c-pos { width: 44px; font: 700 20px var(--display); }
   .c-lp { font-weight: 600; }
 
@@ -215,21 +217,21 @@
 
   footer { max-width: 85ch; margin: 48px 0 32px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 
-  @media (max-width: 1200px) { #board .opt { display: none; } .fiche-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+  @media (max-width: 1200px) { .board .opt { display: none; } .fiche-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
   @media (max-width: 1020px) {
     .top { gap: 0 12px; } .tabs button { font-size: 17px; }
     .tiles { grid-template-columns: repeat(4, 1fr); }
 
     /* Le classement passe en fiches : tout tient sans défilement horizontal. */
-    #board, #board thead, #board tbody { display: block; white-space: normal; }
-    #board thead tr { display: flex; justify-content: space-between; padding: 0 10px; border-bottom: 2px solid var(--line); }
-    #board thead th { border: 0; padding: 6px 2px; } #board thead th:not(:has(button)) { display: none; }
-    #board th button { min-height: 32px; }
-    #board tbody tr { display: grid; grid-template: "pos player player lp" "pos ladder games winrate" "pos last last last" / 24px 1fr auto auto; align-items: center; gap: 7px 8px; padding: 14px 10px; }
-    #board td { padding: 0; border: 0; text-align: left; }
+    .board, .board thead, .board tbody { display: block; white-space: normal; }
+    .board thead tr { display: flex; justify-content: space-between; padding: 0 10px; border-bottom: 2px solid var(--line); }
+    .board thead th { border: 0; padding: 6px 2px; } .board thead th:not(:has(button)) { display: none; }
+    .board th button { min-height: 32px; }
+    .board tbody tr { display: grid; grid-template: "pos player player lp" "pos ladder games winrate" "pos last last last" / 24px 1fr auto auto; align-items: center; gap: 7px 8px; padding: 14px 10px; }
+    .board td { padding: 0; border: 0; text-align: left; }
     .c-pos { grid-area: pos; width: auto; align-self: start; line-height: 36px; } .c-player { grid-area: player; min-width: 0; overflow-wrap: anywhere; } .c-ladder { grid-area: ladder; font-size: 14px; }
     .c-lp { grid-area: lp; } .c-games { grid-area: games; font-size: 14px; white-space: nowrap; } .c-winrate { grid-area: winrate; font-size: 14px; } .c-last { grid-area: last; }
-    #board .champ { width: 36px; height: 36px; } #board .crest { width: 34px; } #board .bar { display: none; } #board .rank { gap: 6px; }
+    .board .champ { width: 36px; height: 36px; } .board .crest { width: 34px; } .board .bar { display: none; } .board .rank { gap: 6px; }
     .last { justify-content: start; } .last span { flex: 0 1 29px; min-width: 0; }
   }
   @media (max-width: 760px) {
@@ -245,7 +247,7 @@
     .step:nth-child(1) { grid-column: 1 / -1; height: 320px; }
     .step:nth-child(n+2) .step-name { font-size: 26px; } .step:nth-child(n+2) .rank { font-size: 14px; }
     .step .step-pos { min-width: 42px; font-size: 28px; }
-    .periods { width: 100%; } .periods button { flex: 1; }
+    .periods, .day-pick { width: 100%; } .periods button, .day-pick input { flex: 1; }
     .filters select { flex: 1 1 40%; min-width: 0; } .filters p { margin: 0; width: 100%; }
 
     .bar { width: 44px; }
@@ -263,6 +265,8 @@
     #duel-table .rank, #duel-table .player { flex-wrap: wrap; justify-content: center; text-align: center; }
     #duel-table thead th:first-child { width: 26%; } #duel-table thead .player { font-size: 21px; } #duel-table thead small { display: block; }
   }
+  /* Six onglets ne tiennent plus sur une ligne : deux rangées de trois. */
+  @media (max-width: 560px) { .tabs button { flex: 0 0 30%; padding-block: 9px; } }
 </style>
 </head>
 <body>
@@ -272,6 +276,7 @@
   <nav class="top" aria-label="Vues">
     <div class="tabs">
       <button data-tab="classement" aria-pressed="true">Classement</button>
+      <button data-tab="daily" aria-pressed="false">Daily</button>
       <button data-tab="historique" aria-pressed="false">Historique</button>
     </div>
     <h1>
@@ -296,11 +301,20 @@
       <button data-period="30" aria-pressed="false">30 jours</button>
       <button data-period="7" aria-pressed="false">7 jours</button>
     </div>
+    <div class="day-pick" role="group" aria-label="Jour affiché" hidden>
+      <button id="day-prev" aria-label="Jour précédent">‹</button>
+      <input type="date" name="jour" aria-label="Choisir le jour">
+      <button id="day-next" aria-label="Jour suivant">›</button>
+    </div>
   </div>
 
   <main>
     <section id="classement">
-      <div class="scroll"><table id="board"></table></div>
+      <div class="scroll"><table id="board" class="board"></table></div>
+    </section>
+    <section id="daily" hidden>
+      <h2 id="day-title" class="h3" aria-live="polite"></h2>
+      <div id="day-body"></div>
     </section>
     <section id="historique" hidden>
       <div class="filters">

@@ -3,6 +3,11 @@
  * Une partie : { p, id, t, c, k, d, a, cs, dur, w, lp, mvp, role, duo }.
  */
 
+const PARIS_DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
+
+/** Jour de Paris d'un instant, en AAAA-MM-JJ : il se compare et se trie comme du texte. */
+export const dayOf = (t) => PARIS_DAY.format(t);
+
 /**
  * Bilan d'un joueur.
  * @param games ses parties, de la plus ancienne à la plus récente, remakes exclus.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { entryAt, ladderPoints } from '../src/rank.js';
-import { breakdown, duos, smoothPath, summarize } from '../web/public/stats.js';
+import { breakdown, dayOf, duos, smoothPath, summarize } from '../web/public/stats.js';
 
 const game = (w, extra = {}) => ({ p: 'A#1', id: `m${Math.random()}`, c: 'Ahri', k: 4, d: 2, a: 6, cs: 180, dur: 1800, w, lp: w ? 20 : -18, mvp: null, duo: '', ...extra });
 
@@ -27,6 +27,13 @@ test('summarize : aucun match ne donne ni ratio ni division par zéro', () => {
   assert.equal(s.winrate, null);
   assert.equal(s.kda, null);
   assert.equal(s.streak, 0);
+});
+
+test('dayOf : la journée va de minuit à minuit à Paris, été comme hiver', () => {
+  assert.equal(dayOf(Date.parse('2026-12-22T22:59:59Z')), '2026-12-22');
+  assert.equal(dayOf(Date.parse('2026-12-22T23:00:00Z')), '2026-12-23');
+  assert.equal(dayOf(Date.parse('2026-08-07T21:59:59Z')), '2026-08-07');
+  assert.equal(dayOf(Date.parse('2026-08-07T22:00:00Z')), '2026-08-08');
 });
 
 test('breakdown : un bilan par clé, clés inconnues écartées', () => {
