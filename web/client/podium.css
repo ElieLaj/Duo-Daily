@@ -8,9 +8,9 @@
   position:absolute; top:0; width:var(--beam-width); margin-left:calc(var(--beam-width) / -2);
   transform-origin:50% 0; transform:rotate(-32deg); opacity:.26;
   clip-path:polygon(43% 0,57% 0,100% 100%,0 100%);
-  background:linear-gradient(180deg,#fff9,#ffdee672 48%,#ff998800);
+  background:linear-gradient(180deg,#fff9,#fff3dc72 48%,#fff3dc00);
 }
-.spotlights i:last-child { transform:rotate(32deg); background:linear-gradient(180deg,#fff9,#d4eaff72 48%,#669fff00) }
+.spotlights i:last-child { transform:rotate(32deg) }
 .spotlights.aimed i { opacity:.48 }
 .contender::before {
   content:""; position:absolute; inset:-20% -9px; z-index:-1; pointer-events:none; opacity:0;

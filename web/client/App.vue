@@ -1,11 +1,12 @@
 <script setup>
 import { computed, watchEffect } from 'vue';
-import { tabs } from './model.js';
+import { sortedRows, tabs } from './model.js';
 import { dateOnly, dateTime, nameOf, plural } from './format.js';
 import { provideSite } from './useSite.js';
 import { useHighlight } from './useHighlight.js';
 import HistoryView from './views/HistoryView.vue';
 import Board from './components/Board.vue';
+import Champion from './components/Champion.vue';
 import Podium from './components/Podium.vue';
 import DailyView from './views/DailyView.vue';
 import ChampionsView from './views/ChampionsView.vue';
@@ -26,6 +27,7 @@ const markerStyle = computed(() => {
 });
 const ranking = computed(() => tab.value === 'classement');
 const boardRows = computed(() => rows.value.filter(r => r.current || r.games));
+const leader = computed(() => data.value && sortedRows(rows.value.filter(r => r.current), 'ladder', -1)[0]);
 const title = computed(() => tab.value === 'joueur' ? nameOf(player.value.key) : tabs[tab.value]);
 const totals = computed(() => {
   const list = games.value;
@@ -39,6 +41,9 @@ watchEffect(() => { if (title.value) document.title = title.value + ' – Duo Da
 
 <template>
   <div @click="follow">
+    <div class="backdrop" aria-hidden="true">
+      <Champion v-if="leader?.main" :id="leader.main" kind="splash" />
+    </div>
     <header class="mast">
       <nav ref="nav" aria-label="Vues">
         <a class="brand" href="#" aria-label="Duo Daily, classement">

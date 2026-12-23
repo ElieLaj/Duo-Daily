@@ -1,14 +1,20 @@
 body { position:relative; isolation:isolate }
-body::before {
-  content:""; position:absolute; inset:0 0 auto; z-index:-1; pointer-events:none;
-  height:clamp(580px,52vw,900px);
+.backdrop {
+  position:absolute; inset:0 0 auto; z-index:-1; overflow:hidden; pointer-events:none;
+  height:clamp(580px,52vw,900px); background:radial-gradient(ellipse 75% 100% at 50% 0%,#1d3255,var(--bg));
+}
+/* Le débord cache le bord transparent créé par le flou. */
+.backdrop .art {
+  inset:-20px; width:calc(100% + 40px); height:calc(100% + 40px);
+  object-position:50% 18%; filter:blur(5px) saturate(.9);
+}
+.backdrop::after {
+  content:""; position:absolute; inset:0;
   background:
-    linear-gradient(0deg,#040812 0%,transparent 42%),
-    linear-gradient(123deg,transparent 15%,#ffdfe806 17%,#ffe8df32 20%,#fff8df05 25%,transparent 26%),
-    linear-gradient(-123deg,transparent 15%,#d0eeff06 17%,#e0ebff32 20%,#e0f0ff08 25%,transparent 26%),
-    radial-gradient(ellipse 42% 70% at 2% 12%,#b22c3d,#51132799 58%,transparent),
-    radial-gradient(ellipse 42% 70% at 98% 12%,#1756c3,#112e6699 58%,transparent),
-    radial-gradient(ellipse 75% 100% at 50% 0%,#1d3255,#040812)
+    linear-gradient(0deg,var(--bg) 3%,transparent 55%),
+    linear-gradient(123deg,transparent 15%,#fff3dc05 17%,#fff3dc24 20%,#fff3dc05 25%,transparent 26%),
+    linear-gradient(-123deg,transparent 15%,#fff3dc05 17%,#fff3dc24 20%,#fff3dc05 25%,transparent 26%),
+    linear-gradient(#04081299,#04081266 35%,#04081299);
 }
 .mast::before,.mast::after {
   content:""; position:absolute; z-index:-1; top:-2%; height:min(520px,65vw); left:8%; width:32%;
@@ -16,7 +22,7 @@ body::before {
   opacity:.09; pointer-events:none;
 }
 .mast::after { left:auto; right:8%; transform:scaleX(-1) }
-body:not(:has(#podium))::before { opacity:.55; mask-image:linear-gradient(black,transparent 85%) }
+body:not(:has(#podium)) .backdrop { opacity:.55; mask-image:linear-gradient(black,transparent 85%) }
 body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
 .mast { padding:10px 0 0; position:relative; overflow-x:clip }
 .mast nav {
@@ -88,7 +94,7 @@ body:has(#podium) .mast::before,body:has(#podium) .mast::after { display:none }
   .nav-marker::before { width:7px; height:7px }
 }
 @media(max-width:660px) {
-  body::before { height:435px }
+  .backdrop { height:435px }
   .mast { padding-top:2px }
   .mast nav { grid-template-rows:80px 44px 44px }
   .mast nav a { font-size:16px }
